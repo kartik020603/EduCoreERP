@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>KIMT Admin - Kartike Institute of Management and Technology</title>
+<!-- Google Fonts: Plus Jakarta Sans & Inter -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN with Plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#3f465c",
+            "primary-fixed-dim": "#b8c4ff",
+            "surface-container-low": "#eff4ff",
+            "primary-fixed": "#dde1ff",
+            "primary-container": "#1e40af",
+            "surface-tint": "#3755c3",
+            "on-error": "#ffffff",
+            "surface-bright": "#f8f9ff",
+            "surface": "#f8f9ff",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary": "#ffffff",
+            "outline-variant": "#c4c5d5",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#002114",
+            "background": "#f8f9ff",
+            "secondary": "#565e74",
+            "on-secondary-container": "#5c647a",
+            "tertiary-container": "#00563a",
+            "on-primary-fixed-variant": "#173bab",
+            "surface-container-highest": "#d3e4fe",
+            "secondary-fixed": "#dae2fd",
+            "on-error-container": "#93000a",
+            "on-primary": "#ffffff",
+            "surface-container": "#e5eeff",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#213145",
+            "outline": "#757684",
+            "secondary-container": "#dae2fd",
+            "on-surface-variant": "#444653",
+            "tertiary-fixed-dim": "#68dba9",
+            "primary": "#00288e",
+            "inverse-primary": "#b8c4ff",
+            "on-primary-fixed": "#001453",
+            "on-tertiary-fixed-variant": "#005137",
+            "on-background": "#0b1c30",
+            "error": "#ba1a1a",
+            "on-surface": "#0b1c30",
+            "on-primary-container": "#a8b8ff",
+            "on-secondary-fixed": "#131b2e",
+            "surface-variant": "#d3e4fe",
+            "tertiary-fixed": "#85f8c4",
+            "surface-dim": "#cbdbf5",
+            "on-tertiary-container": "#5bcf9e",
+            "secondary-fixed-dim": "#bec6e0",
+            "surface-container-high": "#dce9ff",
+            "inverse-on-surface": "#eaf1ff",
+            "tertiary": "#003d28"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "fontFamily": {
+            "headline": ["Plus Jakarta Sans", "sans-serif"],
+            "display": ["Plus Jakarta Sans", "sans-serif"],
+            "body": ["Inter", "sans-serif"],
+            "label": ["Plus Jakarta Sans", "sans-serif"]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      display: inline-block;
+      vertical-align: middle;
+      line-height: 1;
+    }
+    .material-symbols-outlined.fill {
+      font-variation-settings: 'FILL' 1;
+    }
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #c4c5d5;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased flex flex-col h-screen overflow-hidden selection:bg-primary-fixed selection:text-primary">
+<!-- TopNavBar (Shared Component Execution) -->
+<header class="bg-surface-container-lowest flex justify-between items-center w-full px-6 py-2.5 h-16 border-b border-outline-variant/40 shadow-sm z-30 shrink-0">
+<!-- Left Section: Brand Logo & Global Search -->
+<div class="flex items-center space-x-6">
+<div class="flex items-center space-x-3">
+<div class="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-on-primary font-headline font-extrabold text-xl shadow-sm tracking-tight">
+          K
+        </div>
+<div class="flex flex-col">
+<span class="font-headline text-lg font-extrabold tracking-tight text-primary leading-tight">KIMT Admin</span>
+<span class="text-[10px] font-label font-bold text-outline tracking-wider uppercase">ERP v4.2 Enterprise</span>
+</div>
+</div>
+<!-- Campus Switcher Pill -->
+<div class="hidden lg:flex items-center space-x-2 bg-surface-container-low px-3 py-1.5 rounded-lg border border-outline-variant/30 text-on-surface hover:bg-surface-container transition-colors duration-150 cursor-pointer">
+<span class="material-symbols-outlined text-primary text-base" data-icon="domain">domain</span>
+<span class="font-label text-xs font-semibold">Kartike Main Campus</span>
+<span class="material-symbols-outlined text-outline text-sm" data-icon="keyboard_arrow_down">keyboard_arrow_down</span>
+</div>
+<!-- Academic Session Badge -->
+<div class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary-fixed text-on-secondary-fixed-variant text-xs font-label font-bold">
+<span class="material-symbols-outlined text-sm" data-icon="event_note">event_note</span>
+<span>2026-2027</span>
+</div>
+</div>
+<!-- Center Section: Quick Search Bar with ⌘K -->
+<div class="flex-1 max-w-md mx-6 hidden md:block">
+<div class="relative flex items-center">
+<span class="absolute left-3.5 material-symbols-outlined text-outline text-lg pointer-events-none" data-icon="search">search</span>
+<input class="w-full bg-surface-container-low text-on-surface text-sm pl-10 pr-12 py-2 rounded-lg border border-outline-variant/40 focus:outline-none focus:border-primary focus:bg-surface-container-lowest transition-all placeholder:text-outline/70 font-body text-xs sm:text-sm" placeholder="Search students, receipts, roll numbers... (e.g. BCA-24)" type="text"/>
+<kbd class="absolute right-3 inline-flex items-center px-1.5 py-0.5 border border-outline-variant text-[11px] font-mono font-medium text-outline rounded bg-surface-container-lowest shadow-2xs">⌘K</kbd>
+</div>
+</div>
+<!-- Right Actions: Notifications & Admin Profile Profile Dropdown -->
+<div class="flex items-center space-x-4">
+<!-- Notification Icon Action -->
+<button aria-label="Notifications" class="relative p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low transition-colors duration-150 focus:outline-none">
+<span class="material-symbols-outlined text-xl" data-icon="notifications">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-error rounded-full ring-2 ring-surface-container-lowest"></span>
+</button>
+<div class="h-6 w-px bg-outline-variant/40 hidden sm:block"></div>
+<!-- Admin Profile Dropdown Anchor -->
+<div class="flex items-center space-x-3 cursor-pointer p-1.5 rounded-lg hover:bg-surface-container-low transition-colors duration-150">
+<img alt="Institution Admin Avatar" class="w-9 h-9 rounded-lg object-cover border border-outline-variant/50 shadow-xs" data-alt="Close-up professional portrait of Dr. S. K. Verma, a mature Indian college principal with refined eyeglasses and an academic demeanor, wearing a navy blue blazer and white crisp shirt against a brightly illuminated, softly blurred modern university campus office." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAk5Ksu4kxL0Oq45isjqxS7eWsxv1y0y-x7xhqBspiFw9e6DvfTbPwyJQZT5Lf4XI00639p6X8Jg7yerQX5qXfLX8yTKN1UV8PW0kkDKBXUz5EWcA4-A7wiBtDoCHTp2rLGbdI8ArxaDQIHZCtSYKdPNG7HiINZOjvMiJCqAvnnrXyOvhjRaM_shi9aiNz_YZlLTYoSUR4TZK1ZhyfI83qhNyn95YeqPwTJSczQOvDHCcFh-3jbmjQL8LJ-By16MuvCzyygomv5sY39"/>
+<div class="hidden xl:flex flex-col text-left">
+<span class="font-headline text-xs font-bold text-on-surface leading-tight">Dr. S. K. Verma</span>
+<span class="font-label text-[10px] text-outline font-semibold tracking-wide">Principal &amp; Admin</span>
+</div>
+<span class="material-symbols-outlined text-outline text-base" data-icon="unfold_more">unfold_more</span>
+</div>
+</div>
+</header>
+<div class="flex flex-1 overflow-hidden">
+<!-- SideNavBar (Shared Component Execution) -->
+<aside class="flex flex-col h-full w-64 p-4 border-r border-outline-variant/40 bg-surface-container-low justify-between shrink-0 overflow-y-auto hidden md:flex">
+<div class="space-y-4">
+<!-- Institution Branding Head in SideNav -->
+<div class="px-2 py-1 flex items-center space-x-3">
+<div class="w-8 h-8 rounded bg-primary-container text-on-primary flex items-center justify-center font-headline font-bold text-xs tracking-wider">
+            ERP
+          </div>
+<div>
+<h2 class="font-headline text-sm font-bold text-on-surface">KIMT ERP</h2>
+<p class="font-label text-xs text-on-surface-variant font-medium">Management &amp; Tech</p>
+</div>
+</div>
+<!-- Quick Enroll CTA Button -->
+<button class="w-full flex items-center justify-center space-x-2 bg-primary hover:bg-primary-container text-on-primary font-headline text-xs font-semibold py-2.5 px-3 rounded-lg shadow-sm transition-all duration-150 active:scale-[0.98]">
+<span class="material-symbols-outlined text-base" data-icon="person_add">person_add</span>
+<span>Quick Enroll</span>
+</button>
+<!-- Main Navigation Links -->
+<nav class="space-y-1">
+<!-- Item 1: Dashboard (Active Tab) -->
+<a class="flex items-center space-x-3 px-3 py-2 bg-primary text-on-primary font-semibold rounded-lg shadow-sm transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="dashboard">dashboard</span>
+<span class="font-body text-xs font-medium tracking-wide">Dashboard</span>
+</a>
+<!-- Item 2: Students & Admissions -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="school">school</span>
+<span class="font-body text-xs font-medium tracking-wide">Students &amp; Admissions</span>
+</a>
+<!-- Item 3: Classes & Batches -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="groups">groups</span>
+<span class="font-body text-xs font-medium tracking-wide">Classes &amp; Batches</span>
+</a>
+<!-- Item 4: Fee Management & Receipts -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="payments">payments</span>
+<span class="font-body text-xs font-medium tracking-wide">Fee Management &amp; Receipts</span>
+</a>
+<!-- Item 5: Attendance Tracker -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="event_available">event_available</span>
+<span class="font-body text-xs font-medium tracking-wide">Attendance Tracker</span>
+</a>
+<!-- Item 6: Examination & Report Cards -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="assignment">assignment</span>
+<span class="font-body text-xs font-medium tracking-wide">Examination &amp; Report Cards</span>
+</a>
+<!-- Item 7: Timetable -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="calendar_today">calendar_today</span>
+<span class="font-body text-xs font-medium tracking-wide">Timetable</span>
+</a>
+<!-- Item 8: Teachers & Staff -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="badge">badge</span>
+<span class="font-body text-xs font-medium tracking-wide">Teachers &amp; Staff</span>
+</a>
+<!-- Item 9: Notice Board -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="campaign">campaign</span>
+<span class="font-body text-xs font-medium tracking-wide">Notice Board</span>
+</a>
+<!-- Item 10: Institution Settings -->
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="settings">settings</span>
+<span class="font-body text-xs font-medium tracking-wide">Institution Settings</span>
+</a>
+</nav>
+</div>
+<!-- SideNavBar Footer Items -->
+<div class="pt-4 border-t border-outline-variant/40 space-y-1">
+<a class="flex items-center space-x-3 px-3 py-2 text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="help">help</span>
+<span class="font-body text-xs font-medium">Help &amp; Support</span>
+</a>
+<a class="flex items-center space-x-3 px-3 py-2 text-error hover:bg-error-container hover:text-on-error-container rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-lg" data-icon="logout">logout</span>
+<span class="font-body text-xs font-semibold">Log Out</span>
+</a>
+</div>
+</aside>
+<!-- Main Admin Dashboard Content Canvas -->
+<main class="flex-1 overflow-y-auto px-6 py-5 bg-background">
+<div class="max-w-[1600px] mx-auto space-y-6">
+<!-- 3. Page Header Section -->
+<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-1">
+<div>
+<div class="flex items-center gap-2">
+<h1 class="font-headline text-2xl font-bold tracking-tight text-on-surface">Welcome back, Dr. Verma</h1>
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-tertiary-fixed text-on-tertiary-fixed">Session Active</span>
+</div>
+<p class="font-body text-xs sm:text-sm text-secondary flex items-center gap-2 mt-0.5">
+<span>Kartike Institute of Management and Technology • Main Campus</span>
+<span>•</span>
+<span class="font-medium text-outline">Wednesday, 28 October 2026</span>
+</p>
+</div>
+<!-- Quick Action Buttons -->
+<div class="flex flex-wrap items-center gap-2.5">
+<button class="inline-flex items-center space-x-1.5 bg-primary text-on-primary px-3.5 py-2 rounded-lg font-headline text-xs font-bold hover:bg-primary-container shadow-xs transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-sm" data-icon="add">add</span>
+<span>+ New Admission</span>
+</button>
+<button class="inline-flex items-center space-x-1.5 bg-tertiary-container text-on-primary px-3.5 py-2 rounded-lg font-headline text-xs font-bold hover:opacity-90 shadow-xs transition-all active:scale-[0.98]">
+<span class="material-symbols-outlined text-sm" data-icon="currency_rupee">currency_rupee</span>
+<span>₹ Collect Fee</span>
+</button>
+<button class="inline-flex items-center space-x-1.5 bg-surface-container-lowest text-on-surface border border-outline-variant/60 px-3.5 py-2 rounded-lg font-headline text-xs font-semibold hover:bg-surface-container-low transition-all">
+<span class="material-symbols-outlined text-sm text-primary" data-icon="campaign">campaign</span>
+<span>Send Notice</span>
+</button>
+<button class="inline-flex items-center space-x-1.5 bg-surface-container-lowest text-on-surface border border-outline-variant/60 px-3 py-2 rounded-lg font-headline text-xs font-semibold hover:bg-surface-container-low transition-all">
+<span class="material-symbols-outlined text-sm text-secondary" data-icon="download">download</span>
+<span>Export Report</span>
+</button>
+</div>
+</div>
+<!-- 4. High-Impact KPI Metric Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+<!-- KPI 1: Total Active Students -->
+<div class="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/40 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label text-xs font-semibold text-secondary uppercase tracking-wider">Total Active Students</span>
+<div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-lg" data-icon="school">school</span>
+</div>
+</div>
+<div class="mt-3">
+<div class="font-headline text-2xl font-extrabold text-on-surface">1,248</div>
+<div class="flex items-center gap-1.5 mt-2">
+<span class="inline-flex items-center text-[11px] font-bold text-tertiary-container bg-tertiary-fixed/30 px-1.5 py-0.5 rounded">
+<span class="material-symbols-outlined text-xs" data-icon="trending_up">trending_up</span>
+                  +32
+                </span>
+<span class="text-xs text-outline font-medium">enrolled this month</span>
+</div>
+</div>
+</div>
+<!-- KPI 2: Today's Fee Collection -->
+<div class="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/40 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label text-xs font-semibold text-secondary uppercase tracking-wider">Today's Fee Collection</span>
+<div class="w-9 h-9 rounded-lg bg-tertiary-fixed/40 flex items-center justify-center text-tertiary-container">
+<span class="material-symbols-outlined text-lg" data-icon="payments">payments</span>
+</div>
+</div>
+<div class="mt-3">
+<div class="font-headline text-2xl font-extrabold text-on-surface">₹48,500</div>
+<!-- Split bar representation -->
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden flex mt-2.5">
+<div class="bg-primary h-full" style="width: 60%" title="UPI: 60%"></div>
+<div class="bg-secondary h-full" style="width: 40%" title="Cash: 40%"></div>
+</div>
+<div class="flex items-center justify-between text-[11px] font-medium text-secondary mt-1.5">
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-primary inline-block"></span>UPI: ₹29,100 (60%)</span>
+<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-secondary inline-block"></span>Cash: ₹19,400 (40%)</span>
+</div>
+</div>
+</div>
+<!-- KPI 3: Total Outstanding Dues -->
+<div class="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/40 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label text-xs font-semibold text-secondary uppercase tracking-wider">Total Outstanding Dues</span>
+<div class="w-9 h-9 rounded-lg bg-error-container/60 flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-lg" data-icon="pending_actions">pending_actions</span>
+</div>
+</div>
+<div class="mt-3">
+<div class="font-headline text-2xl font-extrabold text-error">₹3,24,000</div>
+<div class="flex items-center justify-between mt-2">
+<span class="text-xs text-outline font-medium">86 pending accounts</span>
+<button class="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline">
+<span>Send Reminder</span>
+<span class="material-symbols-outlined text-xs" data-icon="send">send</span>
+</button>
+</div>
+</div>
+</div>
+<!-- KPI 4: Today's Student Attendance -->
+<div class="bg-surface-container-lowest p-5 rounded-xl border border-outline-variant/40 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
+<div class="flex items-center justify-between">
+<span class="font-label text-xs font-semibold text-secondary uppercase tracking-wider">Today's Attendance</span>
+<div class="w-9 h-9 rounded-lg bg-secondary-fixed flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-lg" data-icon="fact_check">fact_check</span>
+</div>
+</div>
+<div class="mt-3">
+<div class="flex items-baseline justify-between">
+<span class="font-headline text-2xl font-extrabold text-on-surface">94.6%</span>
+<span class="font-label text-[11px] font-semibold text-tertiary-container bg-tertiary-fixed/30 px-2 py-0.5 rounded">High Turnout</span>
+</div>
+<div class="flex items-center justify-between text-xs text-secondary mt-2 pt-1 border-t border-outline-variant/20">
+<span class="font-medium text-tertiary-container">1,181 Pres</span>
+<span class="text-outline">•</span>
+<span class="font-medium text-error">67 Abs</span>
+<span class="text-outline">•</span>
+<span class="font-medium text-secondary">12 Leave</span>
+</div>
+</div>
+</div>
+</div>
+<!-- 5. Main Content Grid (Two-Column Layout) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+<!-- LEFT / PRIMARY COLUMN: Recent Fee Transactions Data Table (7 Cols) -->
+<section class="xl:col-span-8 bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-xs overflow-hidden">
+<!-- Table Header & Filter Tabs -->
+<div class="p-5 border-b border-outline-variant/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div>
+<h3 class="font-headline text-base font-bold text-on-surface">Recent Fee Transactions</h3>
+<p class="font-body text-xs text-secondary">Real-time ledger updates across all payment channels</p>
+</div>
+<!-- Filter Tabs -->
+<div class="inline-flex p-1 bg-surface-container-low rounded-lg border border-outline-variant/40 text-xs font-medium">
+<button class="px-3 py-1 bg-surface-container-lowest text-primary font-bold rounded shadow-2xs">All</button>
+<button class="px-3 py-1 text-on-surface-variant hover:text-on-surface">UPI</button>
+<button class="px-3 py-1 text-on-surface-variant hover:text-on-surface">Cash</button>
+<button class="px-3 py-1 text-on-surface-variant hover:text-on-surface">Cheque</button>
+</div>
+</div>
+<!-- Transactions Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left text-xs border-collapse">
+<thead>
+<tr class="bg-surface-container-low/70 text-secondary border-b border-outline-variant/30 font-label uppercase tracking-wider text-[11px]">
+<th class="py-3 px-4 font-semibold">Receipt No</th>
+<th class="py-3 px-4 font-semibold">Student &amp; Roll No</th>
+<th class="py-3 px-4 font-semibold">Class / Batch</th>
+<th class="py-3 px-4 font-semibold">Amount</th>
+<th class="py-3 px-4 font-semibold">Payment Mode</th>
+<th class="py-3 px-4 font-semibold">Date &amp; Time</th>
+<th class="py-3 px-4 font-semibold">Status</th>
+<th class="py-3 px-4 font-semibold text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/20 font-body">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-mono font-bold text-primary">#RCP-8921</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center space-x-2.5">
+<img alt="Aarav Sharma Avatar" class="w-7 h-7 rounded-full object-cover border border-outline-variant/40" data-alt="Photographic headshot of a smiling young Indian male student with neat dark hair and casual college attire against a bright studio background with subtle soft light." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC_3xjCTKjbrpiggB364zHRAjxwQM9dZJKR3SLzlSNdrUm98MAZGtXbkeJwdQrDHlGTGWi81o6veolrh5bxNLg6uFVvNt3NtWigZTfKjvcCjbQr7rtHVCdSZacbv_mp_N7wPY9SnqOUMHAxpuIHSEQiXoApvhBiV7iYZlhRwL9450C2ZEqmjaqRihlQU3EXVTDYoG2MPHC85ftJx22mw6J-r8fxQeni0yKWnDDtPKPlM2zSeQ9210Two3wsrdyag_9k3niH7hWqgLib"/>
+<div>
+<div class="font-semibold text-on-surface">Aarav Sharma</div>
+<div class="text-[10px] text-outline font-mono">BCA-24-042</div>
+</div>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">BCA III Sem</td>
+<td class="py-3.5 px-4 font-bold text-on-surface">₹14,500</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-fixed text-on-secondary-fixed-variant">
+                        UPI • PhonePe
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-outline text-[11px]">28 Oct, 11:42 AM</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed/30 text-tertiary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                        Paid
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1 text-secondary hover:text-primary hover:bg-surface-container rounded transition-colors" title="Print Receipt">
+<span class="material-symbols-outlined text-base" data-icon="print">print</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-mono font-bold text-primary">#RCP-8920</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center space-x-2.5">
+<img alt="Priya Patel Avatar" class="w-7 h-7 rounded-full object-cover border border-outline-variant/40" data-alt="Portrait photo of a young Indian female student wearing a yellow kurti with styled hair and confident smile, captured in sharp daylight in front of an academic building." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB8sueD-tUTMMaMCIa05cUtAkhCrf0j6tGK04-ihZkiF7VOOQUd5keMLRP-6K_asSDhEulNVdAJ1y_xM5q_PTs1X3ACxoyCMRogqwbMyqr1tSXiQc-Banc2sirjEt2xIp0uYHC4D7IlJIgxC3BMQ_ToAusUdYNPbgKmKheLJusc5eseC74mbd-JRhJtSRzquDT8bGK-J-LW1rqSmFODZ00KBrJv0nAojSuesqTubYzr7uD4lfygOlpTSH65NTxElaNSVo6CqC3j2Waq"/>
+<div>
+<div class="font-semibold text-on-surface">Priya Patel</div>
+<div class="text-[10px] text-outline font-mono">CSE-25-108</div>
+</div>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">B.Tech CSE II Sem</td>
+<td class="py-3.5 px-4 font-bold text-on-surface">₹22,000</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-surface-container-high text-secondary">
+                        Cash Counter
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-outline text-[11px]">28 Oct, 11:15 AM</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed/30 text-tertiary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                        Paid
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1 text-secondary hover:text-primary hover:bg-surface-container rounded transition-colors" title="Print Receipt">
+<span class="material-symbols-outlined text-base" data-icon="print">print</span>
+</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-mono font-bold text-primary">#RCP-8919</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center space-x-2.5">
+<img alt="Rohan Saxena Avatar" class="w-7 h-7 rounded-full object-cover border border-outline-variant/40" data-alt="Professional studio portrait of an ambitious young Indian male MBA student wearing a formal grey blazer and friendly expression against a clean bright blue architectural backdrop." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDHbmJPeq0tD4ZGFUa3ZA2KBqa64r-48wB0N3vASBz-vYnjDCgl9MrxDMy0WQvPkFVi_F14vzEs3m08JXdPOa_TbGUeWKpu43PQXRZsEFNSECcuNqPIJSODy_R5JCmWSE5Eh8V7aEG3tTOJ5nqp8D8C-EqpKz10nJSNE6Oe2DDn63jyJ_I69i23D7RYKmqLgVReKjnQuUrlWNJq3HO_4JAxd5ljLSMWfZEvOH3UTpRCBEdtV9vmjqtI2QsffodfxBraWLeE1mxqOFW"/>
+<div>
+<div class="font-semibold text-on-surface">Rohan Saxena</div>
+<div class="text-[10px] text-outline font-mono">MBA-26-015</div>
+</div>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">MBA I Sem</td>
+<td class="py-3.5 px-4 font-bold text-on-surface">₹35,000</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-fixed text-on-secondary-fixed-variant">
+                        UPI • GPay
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-outline text-[11px]">28 Oct, 10:50 AM</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed/30 text-tertiary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                        Paid
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1 text-secondary hover:text-primary hover:bg-surface-container rounded transition-colors" title="Print Receipt">
+<span class="material-symbols-outlined text-base" data-icon="print">print</span>
+</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-mono font-bold text-primary">#RCP-8918</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center space-x-2.5">
+<img alt="Ananya Roy Avatar" class="w-7 h-7 rounded-full object-cover border border-outline-variant/40" data-alt="Portrait of an Indian college woman student with dark hair tied back in a smart ponytail, glasses, and a light blue formal shirt, posing in a well-lit institute library setting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyz4BlnRfQY3LPkfGUmwc3mMMkziJqUVd6f0nFztKkMe48-_H-llYfGaEKrLAXNko067SaC9llzsKdxIbG4CoTmnwFKwTsLZcPHECEtO3d2NCQ6dsA9SII8NPI71ZfkSY0qs_mJkeBgWkZSctfyvRsrg1JK7LTNDf_VJOPVwsAreNpAo5PgQPXOWXYjjczKVaPPyWyqwRxZuUZxVOqH6QfyMxjN1mQ82UU2r60aRppT2Y5LtIGm9-kvm1i1bre_lL4OLbfk1M9BZKD"/>
+<div>
+<div class="font-semibold text-on-surface">Ananya Roy</div>
+<div class="text-[10px] text-outline font-mono">BBA-23-088</div>
+</div>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">BBA V Sem</td>
+<td class="py-3.5 px-4 font-bold text-on-surface">₹12,000</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-surface-container-high text-secondary">
+                        Cash Counter
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-outline text-[11px]">28 Oct, 10:20 AM</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed/30 text-tertiary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                        Paid
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1 text-secondary hover:text-primary hover:bg-surface-container rounded transition-colors" title="Print Receipt">
+<span class="material-symbols-outlined text-base" data-icon="print">print</span>
+</button>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-4 font-mono font-bold text-primary">#RCP-8917</td>
+<td class="py-3.5 px-4">
+<div class="flex items-center space-x-2.5">
+<img alt="Vikram Malhotra Avatar" class="w-7 h-7 rounded-full object-cover border border-outline-variant/40" data-alt="Portrait photograph of a young Indian male technology student with modern haircut and stylish round spectacles, wearing an Oxford blue collared shirt under natural daylight." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOO6a6Ao_lN81LNqUeReApTw4t_pHGPuvEllWkO_gKq-CwRJfVVWjBJ6FS1AxoWkgmetiA-l5dZbmMhnzNPOw8a15i2DZ7yEqmHdUofToR29lfShjth7zClKenogvn9a9ATCWAu3RzOwCMZCp_CcOP12q6lOY6AJU_Imj3r528MAW4hj3wlfhxU_mvjAdv_kc62rNG0YVBjI34hfpluPCYH__MUFeQrwLqBuLEI8vaZs4BjHHbuaSONVQbjp01P5fVaKnlQXuxp97E"/>
+<div>
+<div class="font-semibold text-on-surface">Vikram Malhotra</div>
+<div class="text-[10px] text-outline font-mono">BCA-24-019</div>
+</div>
+</div>
+</td>
+<td class="py-3.5 px-4 text-on-surface-variant">BCA III Sem</td>
+<td class="py-3.5 px-4 font-bold text-on-surface">₹14,500</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-fixed text-on-secondary-fixed-variant">
+                        UPI • Paytm
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-outline text-[11px]">28 Oct, 09:40 AM</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed/30 text-tertiary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                        Paid
+                      </span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="p-1 text-secondary hover:text-primary hover:bg-surface-container rounded transition-colors" title="Print Receipt">
+<span class="material-symbols-outlined text-base" data-icon="print">print</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer -->
+<div class="p-4 border-t border-outline-variant/30 flex items-center justify-between text-xs text-secondary">
+<span>Showing 5 of 38 today's entries</span>
+<div class="flex items-center gap-2">
+<button class="px-2.5 py-1 rounded border border-outline-variant/40 hover:bg-surface-container-low text-on-surface font-medium disabled:opacity-50" disabled="">Previous</button>
+<button class="px-2.5 py-1 rounded border border-outline-variant/40 hover:bg-surface-container-low text-on-surface font-medium">Next</button>
+</div>
+</div>
+</section>
+<!-- RIGHT / SECONDARY COLUMN: Attendance Progress & Schedule Widgets (4 Cols) -->
+<div class="xl:col-span-4 space-y-6">
+<!-- 1. Daily Class-wise Attendance Widget -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-xs p-5">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h3 class="font-headline text-sm font-bold text-on-surface">Daily Class-wise Attendance</h3>
+<p class="font-body text-xs text-secondary">Current lecture turnout metrics</p>
+</div>
+<span class="material-symbols-outlined text-outline text-lg" data-icon="donut_large">donut_large</span>
+</div>
+<!-- Class Attendance Bars -->
+<div class="space-y-3.5 font-body">
+<!-- Batch 1: BCA III -->
+<div>
+<div class="flex justify-between text-xs mb-1">
+<span class="font-semibold text-on-surface">BCA III Sem (Batch A &amp; B)</span>
+<span class="font-bold text-tertiary-container">96% <span class="font-normal text-outline text-[11px]">(115/120)</span></span>
+</div>
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-tertiary-container h-full rounded-full" style="width: 96%"></div>
+</div>
+</div>
+<!-- Batch 2: B.Tech CSE II -->
+<div>
+<div class="flex justify-between text-xs mb-1">
+<span class="font-semibold text-on-surface">B.Tech CSE II Sem</span>
+<span class="font-bold text-primary">92% <span class="font-normal text-outline text-[11px]">(221/240)</span></span>
+</div>
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-primary h-full rounded-full" style="width: 92%"></div>
+</div>
+</div>
+<!-- Batch 3: MBA I -->
+<div>
+<div class="flex justify-between text-xs mb-1">
+<span class="font-semibold text-on-surface">MBA I Sem</span>
+<span class="font-bold text-tertiary-container">98% <span class="font-normal text-outline text-[11px]">(59/60)</span></span>
+</div>
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-tertiary-container h-full rounded-full" style="width: 98%"></div>
+</div>
+</div>
+<!-- Batch 4: BBA V -->
+<div>
+<div class="flex justify-between text-xs mb-1">
+<span class="font-semibold text-on-surface">BBA V Sem</span>
+<span class="font-bold text-secondary">89% <span class="font-normal text-outline text-[11px]">(80/90)</span></span>
+</div>
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-secondary h-full rounded-full" style="width: 89%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- 2. Upcoming Examination Schedule Widget -->
+<div class="bg-surface-container-lowest rounded-xl border border-outline-variant/40 shadow-xs p-5">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h3 class="font-headline text-sm font-bold text-on-surface">Upcoming Examination</h3>
+<p class="font-body text-xs text-secondary">Invigilation &amp; hall allocations</p>
+</div>
+<span class="material-symbols-outlined text-outline text-lg" data-icon="calendar_month">calendar_month</span>
+</div>
+<!-- Exam Cards -->
+<div class="space-y-3 font-body">
+<!-- Exam 1 -->
+<div class="p-3 rounded-lg border border-outline-variant/30 bg-surface-container-low/50 hover:bg-surface-container-low transition-colors">
+<div class="flex items-start justify-between">
+<div class="space-y-1">
+<span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">04 Nov 2026</span>
+<h4 class="font-headline text-xs font-bold text-on-surface">Mid-Term Theory Exams: BCA 3rd Sem</h4>
+<div class="flex items-center gap-3 text-[11px] text-secondary">
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-xs" data-icon="schedule">schedule</span> 10:00 AM - 01:00 PM</span>
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-xs" data-icon="meeting_room">meeting_room</span> Hall 204 &amp; 205</span>
+</div>
+</div>
+</div>
+<div class="mt-2.5 pt-2 border-t border-outline-variant/20 flex justify-between items-center text-[11px]">
+<span class="text-outline">120 Eligible Students</span>
+<a class="font-bold text-primary hover:underline flex items-center gap-0.5" href="#">
+<span>Hall Tickets</span>
+<span class="material-symbols-outlined text-xs" data-icon="arrow_forward">arrow_forward</span>
+</a>
+</div>
+</div>
+<!-- Exam 2 -->
+<div class="p-3 rounded-lg border border-outline-variant/30 bg-surface-container-low/50 hover:bg-surface-container-low transition-colors">
+<div class="flex items-start justify-between">
+<div class="space-y-1">
+<span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-fixed text-on-secondary-fixed-variant">08 Nov 2026</span>
+<h4 class="font-headline text-xs font-bold text-on-surface">Practical Lab Vivas: B.Tech CSE</h4>
+<div class="flex items-center gap-3 text-[11px] text-secondary">
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-xs" data-icon="schedule">schedule</span> 09:30 AM onwards</span>
+<span class="flex items-center gap-1"><span class="material-symbols-outlined text-xs" data-icon="computer">computer</span> Software Lab II</span>
+</div>
+</div>
+</div>
+<div class="mt-2.5 pt-2 border-t border-outline-variant/20 flex justify-between items-center text-[11px]">
+<span class="text-outline">Syllabus v2.1 Verified</span>
+<a class="font-bold text-primary hover:underline flex items-center gap-0.5" href="#">
+<span>Download Roster</span>
+<span class="material-symbols-outlined text-xs" data-icon="download">download</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+<!-- 3. Administrative Notice Bulletin Snippet -->
+<div class="bg-surface-container-low rounded-xl border border-outline-variant/40 p-4 relative overflow-hidden">
+<div class="flex items-start space-x-3">
+<div class="w-8 h-8 rounded-lg bg-surface-container-lowest text-primary flex items-center justify-center shrink-0 shadow-2xs">
+<span class="material-symbols-outlined text-lg" data-icon="campaign">campaign</span>
+</div>
+<div class="space-y-1 flex-1">
+<div class="flex items-center justify-between">
+<span class="font-label text-[10px] font-bold text-outline uppercase tracking-wider">Official Circular</span>
+<span class="text-[10px] text-outline">Today, 08:30 AM</span>
+</div>
+<h4 class="font-headline text-xs font-bold text-on-surface">Affiliation Inspection Committee Visit</h4>
+<p class="font-body text-xs text-secondary leading-relaxed">
+                    AICTE and State Technical University delegation will inspect Kartike Main Campus labs on Friday, 30th October. All HODs are requested to ensure dossier audits are concluded.
+                  </p>
+<div class="pt-2 flex items-center gap-2">
+<span class="text-[11px] font-semibold text-primary cursor-pointer hover:underline">View Attached PDF (1.4 MB)</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>
