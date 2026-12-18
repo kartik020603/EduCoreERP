@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 export const AttendanceView: React.FC = () => {
-  const { currentInstitution, currentUser } = useAuth();
+  const { currentInstitution, currentUser, refreshInstitution } = useAuth();
   const classes = erpStore.getClasses(currentInstitution.id);
 
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
@@ -57,7 +57,7 @@ export const AttendanceView: React.FC = () => {
     setIsSaved(false);
   };
 
-  const saveAttendance = () => {
+  const saveAttendance = async () => {
     const records: Omit<AttendanceRecord, 'id'>[] = students.map(s => ({
       institutionId: currentInstitution.id,
       studentId: s.id,
@@ -69,7 +69,22 @@ export const AttendanceView: React.FC = () => {
       recordedBy: currentUser?.fullName || 'Staff'
     }));
 
-    erpStore.markAttendance(records);
+    const res = await fetch('/api/erp/attendance', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        records,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not save attendance.');
+      return;
+    }
+
+    await refreshInstitution();
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
   };

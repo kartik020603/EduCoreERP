@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 export const ClassesView: React.FC = () => {
-  const { currentInstitution } = useAuth();
+  const { currentInstitution, refreshInstitution } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'classes' | 'subjects'>('classes');
   const [subjectClassFilter, setSubjectClassFilter] = useState<string>('ALL');
 
@@ -69,8 +69,23 @@ export const ClassesView: React.FC = () => {
     }
   };
 
+  const postAcademicAction = async (payload: Record<string, unknown>) => {
+    const res = await fetch('/api/erp/academics', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ institutionId: currentInstitution.id, ...payload }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Operation failed.');
+    }
+    await refreshInstitution();
+    refreshData();
+  };
+
   // --- Handlers for Classes & Sections ---
-  const handleCreateClass = (e: React.FormEvent) => {
+  const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newClassName.trim()) return;
 
@@ -79,16 +94,18 @@ export const ClassesView: React.FC = () => {
       .map(s => s.trim())
       .filter(Boolean);
 
-    erpStore.createClass(
-      currentInstitution.id,
-      newClassName.trim(),
-      sectionsArr.length > 0 ? sectionsArr : ['Section A']
-    );
-
-    refreshData();
-    setNewClassName('');
-    setNewClassSections('');
-    setIsAddClassOpen(false);
+    try {
+      await postAcademicAction({
+        action: 'CREATE_CLASS',
+        name: newClassName.trim(),
+        sectionNames: sectionsArr.length > 0 ? sectionsArr : ['Section A'],
+      });
+      setNewClassName('');
+      setNewClassSections('');
+      setIsAddClassOpen(false);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Unable to create class.');
+    }
   };
 
   const handleOpenAddSection = (cls: AcademicClass) => {
@@ -100,21 +117,24 @@ export const ClassesView: React.FC = () => {
     setIsAddSectionOpen(true);
   };
 
-  const handleAddSectionSubmit = (e: React.FormEvent) => {
+  const handleAddSectionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedClassForSection || !newSectionName.trim()) return;
 
-    erpStore.addSectionToClass(
-      selectedClassForSection.id,
-      newSectionName.trim(),
-      newSectionRoom,
-      newSectionCapacity,
-      newSectionTeacher || undefined
-    );
-
-    refreshData();
-    setIsAddSectionOpen(false);
-    setSelectedClassForSection(null);
+    try {
+      await postAcademicAction({
+        action: 'ADD_SECTION',
+        classId: selectedClassForSection.id,
+        sectionName: newSectionName.trim(),
+        roomNumber: newSectionRoom,
+        capacity: newSectionCapacity,
+        classTeacherName: newSectionTeacher || undefined,
+      });
+      setIsAddSectionOpen(false);
+      setSelectedClassForSection(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Unable to add section.');
+    }
   };
 
   const handleOpenAssignTeacher = (classId: string, sectionId: string, currentTeacherId?: string) => {
@@ -124,27 +144,30 @@ export const ClassesView: React.FC = () => {
     setIsAssignTeacherOpen(true);
   };
 
-  const handleSaveClassTeacher = () => {
+  const handleSaveClassTeacher = async () => {
     if (!targetClassId || !targetSectionId || !selectedTeacherId) return;
     const teacher = teachers.find(t => t.id === selectedTeacherId);
     if (teacher) {
-      erpStore.assignClassTeacher(targetClassId, targetSectionId, teacher.id, teacher.fullName);
-      refreshData();
+      await postAcademicAction({
+        action: 'ASSIGN_CLASS_TEACHER',
+        classId: targetClassId,
+        sectionId: targetSectionId,
+        teacherId: teacher.id,
+        teacherName: teacher.fullName,
+      });
     }
     setIsAssignTeacherOpen(false);
   };
 
-  const handleDeleteClass = (classId: string, className: string) => {
+  const handleDeleteClass = async (classId: string, className: string) => {
     if (confirm(`Are you sure you want to delete class ${className}? All associated section configurations will be removed.`)) {
-      erpStore.deleteClass(classId);
-      refreshData();
+      await postAcademicAction({ action: 'DELETE_CLASS', classId });
     }
   };
 
-  const handleDeleteSection = (classId: string, sectionId: string, sectionName: string) => {
+  const handleDeleteSection = async (classId: string, sectionId: string, sectionName: string) => {
     if (confirm(`Remove ${sectionName}?`)) {
-      erpStore.deleteSection(classId, sectionId);
-      refreshData();
+      await postAcademicAction({ action: 'DELETE_SECTION', classId, sectionId });
     }
   };
 
@@ -166,7 +189,7 @@ export const ClassesView: React.FC = () => {
     setIsAddSubjectOpen(true);
   };
 
-  const handleCreateSubject = (e: React.FormEvent) => {
+  const handleCreateSubject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubjName.trim() || !newSubjCode.trim()) return;
     if (classes.length > 0 && !newSubjClass) {
@@ -176,31 +199,28 @@ export const ClassesView: React.FC = () => {
 
     const teacher = teachers.find(t => t.id === newSubjTeacherId);
 
-    erpStore.createSubject(currentInstitution.id, {
-      name: newSubjName.trim(),
-      code: newSubjCode.trim(),
-      type: newSubjType,
-      classes: newSubjClass ? [newSubjClass] : [],
-      assignedTeacherId: teacher?.id,
-      assignedTeacherName: teacher?.fullName
-    });
-
-    refreshData();
-    setNewSubjName('');
-    setNewSubjCode('');
-    setNewSubjTeacherId('');
-    setIsAddSubjectOpen(false);
+    try {
+      await postAcademicAction({
+        action: 'CREATE_SUBJECT',
+        name: newSubjName.trim(),
+        code: newSubjCode.trim(),
+        type: newSubjType,
+        classes: newSubjClass ? [newSubjClass] : [],
+        assignedTeacherId: teacher?.id,
+        assignedTeacherName: teacher?.fullName,
+      });
+      setNewSubjName('');
+      setNewSubjCode('');
+      setNewSubjTeacherId('');
+      setIsAddSubjectOpen(false);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Unable to create subject.');
+    }
   };
 
-  const handleDeleteSubject = (id: string, name: string) => {
-    if (subjectClassFilter !== 'ALL') {
-      if (confirm(`Remove "${name}" from ${subjectClassFilter}?`)) {
-        erpStore.removeSubjectFromClass(id, subjectClassFilter);
-        refreshData();
-      }
-    } else if (confirm(`Delete subject "${name}"?`)) {
-      erpStore.deleteSubject(id);
-      refreshData();
+  const handleDeleteSubject = async (id: string, name: string) => {
+    if (confirm(`Delete subject "${name}"?`)) {
+      await postAcademicAction({ action: 'DELETE_SUBJECT', subjectId: id });
     }
   };
 
@@ -209,11 +229,15 @@ export const ClassesView: React.FC = () => {
       ? subjects
       : subjects.filter(s => s.classes.includes(subjectClassFilter));
 
-  const handleSubjectTeacherChange = (subjectId: string, teacherId: string) => {
+  const handleSubjectTeacherChange = async (subjectId: string, teacherId: string) => {
     const teacher = teachers.find(t => t.id === teacherId);
     if (teacher) {
-      erpStore.assignSubjectTeacher(subjectId, teacher.id, teacher.fullName);
-      refreshData();
+      await postAcademicAction({
+        action: 'ASSIGN_SUBJECT_TEACHER',
+        subjectId,
+        teacherId: teacher.id,
+        teacherName: teacher.fullName,
+      });
     }
   };
 

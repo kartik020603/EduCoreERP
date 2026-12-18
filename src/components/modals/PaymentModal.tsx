@@ -30,9 +30,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   const [bankName, setBankName] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>('');
 
   useEffect(() => {
     if (isOpen) {
+      setIdempotencyKey(generateIdempotencyKey());
       const studentList = erpStore.getStudents(institutionId);
       setStudents(studentList);
       if (initialStudentId) {
@@ -61,7 +63,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -83,27 +85,36 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const result = erpStore.recordPayment({
-        institutionId,
-        studentId: currentStudent.id,
-        amountPaise: paiseToCollect,
-        paymentMode,
-        transactionRef: transactionRef.trim() || (paymentMode === 'UPI' ? `UPI/${Date.now()}` : undefined),
-        chequeNumber: chequeNumber.trim() || undefined,
-        bankName: bankName.trim() || undefined,
-        collectedBy: 'Accounts Officer (Cashier)',
-        headBreakdown: [
-          { headName: 'Tuition Fee Installment', amountPaise: Math.round(paiseToCollect * 0.75) },
-          { headName: 'Laboratory & Development', amountPaise: Math.round(paiseToCollect * 0.25) }
-        ]
+      const res = await fetch('/api/erp/fees/collect', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId,
+          studentId: currentStudent.id,
+          amountPaise: paiseToCollect,
+          paymentMode,
+          idempotencyKey: idempotencyKey || generateIdempotencyKey(),
+          transactionRef: transactionRef.trim() || (paymentMode === 'UPI' ? `UPI/${Date.now()}` : undefined),
+          chequeNumber: chequeNumber.trim() || undefined,
+          bankName: bankName.trim() || undefined,
+          headBreakdown: [
+            { headName: 'Tuition Fee Installment', amountPaise: Math.round(paiseToCollect * 0.75) },
+            { headName: 'Laboratory & Development', amountPaise: paiseToCollect - Math.round(paiseToCollect * 0.75) }
+          ]
+        }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Payment failed.');
+      }
 
       setIsSubmitting(false);
-      onPaymentSuccess(result.transaction);
+      onPaymentSuccess(data.transaction);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsSubmitting(false);
-      setErrorMessage(err.message || 'An error occurred while processing payment.');
+      setErrorMessage(err instanceof Error ? err.message : 'An error occurred while processing payment.');
     }
   };
 

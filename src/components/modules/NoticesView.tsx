@@ -7,7 +7,7 @@ import { Notice } from '@/types/erp.types';
 import { BellRing, Plus, Calendar, User, AlertCircle, X } from 'lucide-react';
 
 export const NoticesView: React.FC = () => {
-  const { currentInstitution, currentUser } = useAuth();
+  const { currentInstitution, currentUser, refreshInstitution } = useAuth();
   const [notices, setNotices] = useState<Notice[]>(erpStore.getNotices(currentInstitution.id));
   const [showModal, setShowModal] = useState(false);
 
@@ -17,20 +17,30 @@ export const NoticesView: React.FC = () => {
   const [target, setTarget] = useState<'ALL' | 'STUDENTS' | 'PARENTS' | 'STAFF'>('ALL');
   const [priority, setPriority] = useState<'LOW' | 'NORMAL' | 'URGENT'>('NORMAL');
 
-  const handleCreateNotice = (e: React.FormEvent) => {
+  const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !content) return;
 
-    const created = erpStore.addNotice({
-      institutionId: currentInstitution.id,
-      title,
-      content,
-      author: `${currentUser?.fullName || 'Staff'} (${(currentUser?.role || 'STAFF').replace('_', ' ')})`,
-      date: new Date().toISOString().split('T')[0],
-      target,
-      priority
+    const res = await fetch('/api/erp/notices', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        title,
+        content,
+        date: new Date().toISOString().split('T')[0],
+        target,
+        priority,
+      }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not publish notice.');
+      return;
+    }
 
+    await refreshInstitution();
     setNotices(erpStore.getNotices(currentInstitution.id));
     setShowModal(false);
     setTitle('');

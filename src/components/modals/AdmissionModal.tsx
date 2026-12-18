@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { erpStore } from '@/lib/data/store';
 import { AcademicClass, Student, DiscountRule } from '@/types/erp.types';
-import { rupeesToPaise, formatINR } from '@/lib/finance';
+import { rupeesToPaise, formatINR, generateIdempotencyKey } from '@/lib/finance';
 import { X, UserPlus, CheckCircle2, Tag, Percent, Sparkles } from 'lucide-react';
 
 interface AdmissionModalProps {
@@ -61,7 +61,7 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
   const initialPaidPaise = Math.min(netTotalFeePaise, rupeesToPaise(initialPaidRupees));
   const balanceFeePaise = Math.max(0, netTotalFeePaise - initialPaidPaise);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const effectiveClass = className.trim() || classes[0]?.name || '';
     if (!firstName || !lastName || !parentName || !parentPhone || !effectiveClass) {
@@ -69,68 +69,107 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
       return;
     }
 
-    // Auto-create class if tenant has none yet and user typed one
-    if (!classes.some(c => c.name.toLowerCase() === effectiveClass.toLowerCase())) {
-      erpStore.createClass(institutionId, effectiveClass, [sectionName || 'Section A']);
-    }
-
     const randomSuffix = Math.floor(100 + Math.random() * 900);
     const admissionNumber = `ADM-2026-${randomSuffix}`;
     const rollNumber = `${effectiveClass.slice(0, 3).toUpperCase()}-26-${randomSuffix}`;
 
-    const newStudent = erpStore.addStudent({
-      institutionId,
-      admissionNumber,
-      rollNumber,
-      firstName,
-      lastName,
-      gender,
-      dob,
-      bloodGroup,
-      category,
-      admissionDate: new Date().toISOString().split('T')[0],
-      className: effectiveClass,
-      sectionName: sectionName || 'Section A',
-      parentName,
-      parentPhone,
-      parentEmail: parentEmail || undefined,
-      emergencyPhone: parentPhone,
-      address: address.trim() || '-',
-      status: 'ACTIVE',
-      totalFeePaise: netTotalFeePaise,
-      discountRuleId: selectedDiscountId || undefined,
-      discountPaise: discountPaise > 0 ? discountPaise : undefined,
-      paidFeePaise: 0,
-      balanceFeePaise: netTotalFeePaise,
-      attendancePercent: 100,
-      portalLoginId: portalLoginId.trim() || admissionNumber,
-      portalPassword: portalPassword.trim() || 'Student@2026'
-    });
+    try {
+      // Auto-create class in PostgreSQL if tenant has none yet
+      if (!classes.some(c => c.name.toLowerCase() === effectiveClass.toLowerCase())) {
+        await fetch('/api/erp/academics', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            institutionId,
+            action: 'CREATE_CLASS',
+            name: effectiveClass,
+            sectionNames: [sectionName || 'Section A'],
+          }),
+        });
+      }
 
-    // Record initial deposit transaction cleanly (single deduction from balanceFeePaise)
-    if (initialPaidPaise > 0) {
-      erpStore.recordPayment({
-        institutionId,
-        studentId: newStudent.id,
-        amountPaise: initialPaidPaise,
-        paymentMode: 'UPI',
-        transactionRef: `UPI/ADM/${randomSuffix}`,
-        collectedBy: 'Finance & Admissions Office',
-        headBreakdown: [
-          { headName: 'Admission & Initial Tuition Fee', amountPaise: initialPaidPaise }
-        ]
+      const stuRes = await fetch('/api/erp/students', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId,
+          admissionNumber,
+          rollNumber,
+          firstName,
+          lastName,
+          gender,
+          dob,
+          bloodGroup,
+          category,
+          admissionDate: new Date().toISOString().split('T')[0],
+          className: effectiveClass,
+          sectionName: sectionName || 'Section A',
+          parentName,
+          parentPhone,
+          parentEmail: parentEmail || undefined,
+          emergencyPhone: parentPhone,
+          address: address.trim() || '-',
+          totalFeePaise: baseFeePaise,
+          discountRuleId: selectedDiscountId || null,
+          portalLoginId: portalLoginId.trim() || admissionNumber,
+        }),
       });
-    }
+      const stuData = await stuRes.json();
+      if (!stuRes.ok) {
+        throw new Error(stuData.error || 'Failed to admit student.');
+      }
 
-    setFirstName('');
-    setLastName('');
-    setParentName('');
-    setParentPhone('');
-    setAddress('');
-    setPortalLoginId('');
-    setPortalPassword('Student@2026');
-    onStudentAdded(newStudent);
-    onClose();
+      const newStudent = stuData.student as Student;
+
+      // Provision Better Auth scrypt credentials if portal login/password provided
+      if (portalPassword.trim().length >= 6) {
+        await fetch(`/api/erp/students/${newStudent.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            institutionId,
+            action: 'UPDATE_PORTAL_CREDENTIALS',
+            portalLoginId: portalLoginId.trim() || admissionNumber,
+            portalPassword: portalPassword.trim(),
+          }),
+        });
+      }
+
+      // Record initial deposit transaction cleanly via ACID ledger endpoint
+      if (initialPaidPaise > 0) {
+        await fetch('/api/erp/fees/collect', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            institutionId,
+            studentId: newStudent.id,
+            amountPaise: initialPaidPaise,
+            paymentMode: 'UPI',
+            idempotencyKey: generateIdempotencyKey(),
+            transactionRef: `UPI/ADM/${randomSuffix}`,
+            headBreakdown: [
+              { headName: 'Admission & Initial Tuition Fee', amountPaise: initialPaidPaise }
+            ]
+          }),
+        });
+      }
+
+      setFirstName('');
+      setLastName('');
+      setParentName('');
+      setParentPhone('');
+      setAddress('');
+      setPortalLoginId('');
+      setPortalPassword('Student@2026');
+      onStudentAdded(newStudent);
+      onClose();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Unable to save student admission.');
+    }
   };
 
   return (

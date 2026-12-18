@@ -33,7 +33,7 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
   onOpenPaymentModal,
   onOpenReceiptModal
 }) => {
-  const { currentInstitution } = useAuth();
+  const { currentInstitution, refreshInstitution } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'DUES' | 'TRANSACTIONS' | 'STRUCTURE' | 'DISCOUNTS'>('DUES');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -67,17 +67,30 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
     setFeeHeads(erpStore.getFeeHeads(currentInstitution.id));
   };
 
-  const handleCreateFeeHead = (e: React.FormEvent) => {
+  const handleCreateFeeHead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!headName.trim() || !headAmount) return;
 
-    erpStore.createFeeHead(currentInstitution.id, {
-      name: headName.trim(),
-      frequency: headFrequency,
-      amountRupees: Number(headAmount),
-      description: headDescription.trim() || `${headFrequency} fee charge`
+    const res = await fetch('/api/erp/fees', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'CREATE_FEE_HEAD',
+        name: headName.trim(),
+        frequency: headFrequency,
+        amountRupees: Number(headAmount),
+        description: headDescription.trim() || `${headFrequency} fee charge`,
+      }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not create fee head.');
+      return;
+    }
 
+    await refreshInstitution();
     refreshFeeHeads();
     setIsCreateFeeHeadOpen(false);
     setHeadName('');
@@ -85,27 +98,49 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
     setHeadDescription('');
   };
 
-  const handleDeleteFeeHead = (id: string, name: string) => {
+  const handleDeleteFeeHead = async (id: string, name: string) => {
     if (confirm(`Delete fee head "${name}"?`)) {
-      erpStore.deleteFeeHead(id);
+      await fetch('/api/erp/fees', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'DELETE_FEE_HEAD',
+          id,
+        }),
+      });
+      await refreshInstitution();
       refreshFeeHeads();
     }
   };
 
-  const handleCreateDiscount = (e: React.FormEvent) => {
+  const handleCreateDiscount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!discountName.trim() || !discountCode.trim()) return;
 
-    erpStore.createDiscountRule(currentInstitution.id, {
-      name: discountName.trim(),
-      code: discountCode.trim().toUpperCase(),
-      type: discountType,
-      value: Number(discountValue),
-      applicableTo: discountApplicableTo,
-      description: discountDescription.trim() || `${discountValue}${discountType === 'PERCENTAGE' ? '%' : '₹'} discount for qualifying students`,
-      isActive: true
+    const res = await fetch('/api/erp/fees', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'CREATE_DISCOUNT_RULE',
+        name: discountName.trim(),
+        code: discountCode.trim().toUpperCase(),
+        type: discountType,
+        value: Number(discountValue),
+        applicableTo: discountApplicableTo,
+        description: discountDescription.trim() || `${discountValue}${discountType === 'PERCENTAGE' ? '%' : '₹'} discount for qualifying students`,
+      }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not create discount rule.');
+      return;
+    }
 
+    await refreshInstitution();
     refreshDiscounts();
     setIsCreateDiscountOpen(false);
 
@@ -116,9 +151,19 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
     setDiscountDescription('');
   };
 
-  const handleDeleteDiscount = (id: string, name: string) => {
+  const handleDeleteDiscount = async (id: string, name: string) => {
     if (confirm(`Delete discount rule "${name}"?`)) {
-      erpStore.deleteDiscountRule(id);
+      await fetch('/api/erp/fees', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'DELETE_DISCOUNT_RULE',
+          id,
+        }),
+      });
+      await refreshInstitution();
       refreshDiscounts();
     }
   };

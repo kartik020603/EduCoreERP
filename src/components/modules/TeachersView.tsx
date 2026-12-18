@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 
 export const TeachersView: React.FC = () => {
-  const { currentInstitution } = useAuth();
+  const { currentInstitution, refreshInstitution } = useAuth();
   const [teachers, setTeachers] = useState<Teacher[]>(() => erpStore.getTeachers(currentInstitution.id));
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
@@ -69,7 +69,7 @@ export const TeachersView: React.FC = () => {
     return matchesSearch && matchesDept;
   });
 
-  const handleRegisterTeacher = (e: React.FormEvent) => {
+  const handleRegisterTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.fullName || !formData.email || !formData.phone) {
       alert('Please fill all required fields');
@@ -86,22 +86,35 @@ export const TeachersView: React.FC = () => {
       .map(c => c.trim())
       .filter(Boolean);
 
-    erpStore.registerTeacher({
-      institutionId: currentInstitution.id,
-      employeeId: formData.employeeId,
-      fullName: formData.fullName,
-      email: formData.email,
-      phone: formData.phone,
-      gender: formData.gender,
-      designation: formData.designation,
-      department: formData.department,
-      qualification: formData.qualification,
-      joiningDate: formData.joiningDate,
-      assignedSubjects: subjectsArr,
-      assignedClasses: classesArr,
-      status: 'ACTIVE'
+    const res = await fetch('/api/erp/academics', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'REGISTER_TEACHER',
+        employeeId: formData.employeeId,
+        fullName: formData.fullName,
+        email: formData.email,
+        phone: formData.phone,
+        gender: formData.gender,
+        designation: formData.designation,
+        department: formData.department,
+        qualification: formData.qualification,
+        joiningDate: formData.joiningDate,
+        assignedSubjects: subjectsArr,
+        assignedClasses: classesArr,
+        status: 'ACTIVE',
+      }),
     });
 
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not register teacher.');
+      return;
+    }
+
+    await refreshInstitution();
     refreshTeachers();
     setIsRegisterOpen(false);
 
@@ -121,9 +134,19 @@ export const TeachersView: React.FC = () => {
     });
   };
 
-  const handleDeleteTeacher = (id: string, name: string) => {
+  const handleDeleteTeacher = async (id: string, name: string) => {
     if (confirm(`Are you sure you want to remove ${name} from the faculty roster?`)) {
-      erpStore.deleteTeacher(id);
+      await fetch('/api/erp/academics', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'DELETE_TEACHER',
+          teacherId: id,
+        }),
+      });
+      await refreshInstitution();
       refreshTeachers();
     }
   };

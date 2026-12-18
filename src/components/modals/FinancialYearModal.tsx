@@ -53,7 +53,7 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
   const timetableCount = erpStore.getTimetable(institution.id).length;
   const studentsCount = erpStore.getStudents(institution.id).length;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -62,14 +62,27 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
       return;
     }
 
-    const res = erpStore.transitionAcademicSession(institution.id, nextSession);
-    if (!res.success) {
-      setErrorMsg(res.error || 'Could not change financial year.');
-      return;
-    }
+    try {
+      const res = await fetch('/api/erp/sessions/rollover', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: institution.id,
+          nextSession,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || 'Could not change financial year.');
+        return;
+      }
 
-    onSuccess(nextSession.trim());
-    onClose();
+      onSuccess(nextSession.trim());
+      onClose();
+    } catch {
+      setErrorMsg('Network error while transitioning financial year.');
+    }
   };
 
   const quickPresets = [

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 export const ExaminationView: React.FC = () => {
-  const { currentInstitution } = useAuth();
+  const { currentInstitution, refreshInstitution } = useAuth();
   const [exams, setExams] = useState<Examination[]>(() => erpStore.getExams(currentInstitution.id));
   const classes = erpStore.getClasses(currentInstitution.id);
   const subjects = erpStore.getSubjects(currentInstitution.id);
@@ -168,7 +168,7 @@ export const ExaminationView: React.FC = () => {
     setIsSaved(false);
   };
 
-  const handleCreateExam = (e: React.FormEvent) => {
+  const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newExamName.trim()) return;
 
@@ -178,25 +178,39 @@ export const ExaminationView: React.FC = () => {
     const safeMax = Math.max(1, Number(newExamMaxMarks) || 100);
     const safePass = Math.min(safeMax, Math.max(0, Number(newExamPassMarks) || 0));
 
-    const created = erpStore.createExam(currentInstitution.id, {
-      name: newExamName.trim(),
-      type: newExamType,
-      className: targetClass,
-      sectionName: targetSection,
-      subjectName: targetSubject,
-      maxMarks: safeMax,
-      passMarks: safePass,
-      startDate: newExamStart,
-      endDate: newExamEnd,
-      isPublished: true
+    const res = await fetch('/api/erp/exams', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'CREATE_EXAM',
+        name: newExamName.trim(),
+        type: newExamType,
+        className: targetClass,
+        sectionName: targetSection,
+        subjectName: targetSubject,
+        maxMarks: safeMax,
+        passMarks: safePass,
+        startDate: newExamStart,
+        endDate: newExamEnd,
+      }),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Could not create examination.');
+      return;
+    }
 
+    await refreshInstitution();
     const latestExams = erpStore.getExams(currentInstitution.id);
     setExams(latestExams);
-    setSelectedExamId(created.id);
+    const createdId = String(data.exam?.id || latestExams[0]?.id || '');
+    setSelectedExamId(createdId);
     setSelectedSubjectFilter(targetSubject !== 'ALL' ? targetSubject : 'ALL');
 
-    const nextStuds = getScopedStudents(created);
+    const createdObj = latestExams.find(ex => ex.id === createdId);
+    const nextStuds = getScopedStudents(createdObj);
     setSelectedStudentId(nextStuds[0]?.id || '');
 
     setMarksMatrix({});
@@ -207,10 +221,25 @@ export const ExaminationView: React.FC = () => {
     setIsCreateExamOpen(false);
   };
 
-  const handleDeleteExam = () => {
+  const handleDeleteExam = async () => {
     if (!selectedExam) return;
     if (!confirm(`Delete examination "${selectedExam.name}"?`)) return;
-    erpStore.deleteExam(selectedExam.id);
+    const res = await fetch('/api/erp/exams', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'DELETE_EXAM',
+        examId: selectedExam.id,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not delete examination.');
+      return;
+    }
+    await refreshInstitution();
     const latestExams = erpStore.getExams(currentInstitution.id);
     setExams(latestExams);
     const nextExam = latestExams[0];
@@ -225,7 +254,7 @@ export const ExaminationView: React.FC = () => {
     }
   };
 
-  const saveMarks = () => {
+  const saveMarks = async () => {
     if (!selectedExamId || activeEntrySubjects.length === 0 || examStudents.length === 0) return;
 
     const newMarks: Omit<ExamMark, 'id'>[] = [];
@@ -251,7 +280,23 @@ export const ExaminationView: React.FC = () => {
       }
     }
 
-    erpStore.saveMarks(newMarks);
+    const res = await fetch('/api/erp/exams', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'SAVE_MARKS',
+        marks: newMarks,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Failed to save marks.');
+      return;
+    }
+
+    await refreshInstitution();
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
   };

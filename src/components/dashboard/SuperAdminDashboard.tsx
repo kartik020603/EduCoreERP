@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { erpStore } from '@/lib/data/store';
 import {
@@ -11,7 +11,7 @@ import {
   User,
   DemoRequest
 } from '@/types/erp.types';
-import { formatINR, rupeesToPaise } from '@/lib/finance';
+import { formatINR, rupeesToPaise, generateIdempotencyKey } from '@/lib/finance';
 import {
   Building2,
   TrendingUp,
@@ -26,18 +26,29 @@ import {
   PhoneCall,
   AlertTriangle,
   Printer,
-  Eye,
-  EyeOff,
+  ShieldCheck,
   UserPlus
 } from 'lucide-react';
 
+interface PlatformAuditLog {
+  id: string;
+  institutionId: string | null;
+  institutionName: string;
+  action: string;
+  entityName: string;
+  entityId: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
 export const SuperAdminDashboard: React.FC = () => {
   const { currentUser } = useAuth();
-  const [activeSubTab, setActiveSubTab] = useState<'COLLEGES' | 'PAYMENTS' | 'LEADS'>('COLLEGES');
+  const [activeSubTab, setActiveSubTab] = useState<'COLLEGES' | 'PAYMENTS' | 'LEADS' | 'AUDIT'>('COLLEGES');
 
   const [institutions, setInstitutions] = useState<Institution[]>(() => erpStore.getInstitutions());
   const [payments, setPayments] = useState<SaasSubscriptionPayment[]>(() => erpStore.getSaasPayments());
   const [leads, setLeads] = useState<DemoRequest[]>(() => erpStore.getDemoRequests());
+  const [auditLogs, setAuditLogs] = useState<PlatformAuditLog[]>([]);
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -76,7 +87,6 @@ export const SuperAdminDashboard: React.FC = () => {
   // Modal 4: Manage College Login Credentials
   const [credsTargetInst, setCredsTargetInst] = useState<Institution | null>(null);
   const [instUsers, setInstUsers] = useState<User[]>([]);
-  const [showPassMap, setShowPassMap] = useState<Record<string, boolean>>({});
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editUserLoginId, setEditUserLoginId] = useState('');
   const [editUserPassword, setEditUserPassword] = useState('');
@@ -89,14 +99,28 @@ export const SuperAdminDashboard: React.FC = () => {
   // Receipt print preview
   const [printPayment, setPrintPayment] = useState<SaasSubscriptionPayment | null>(null);
 
-  const refreshAll = () => {
-    setInstitutions([...erpStore.getInstitutions()]);
-    setPayments([...erpStore.getSaasPayments()]);
-    setLeads([...erpStore.getDemoRequests()]);
-    if (credsTargetInst) {
-      setInstUsers([...erpStore.getUsersByInstitution(credsTargetInst.id)]);
+  const refreshAll = useCallback(async (targetUsersInstId?: string) => {
+    try {
+      const qs = targetUsersInstId ? `?usersForInstitutionId=${encodeURIComponent(targetUsersInstId)}` : '';
+      const res = await fetch(`/api/super-admin/overview${qs}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.institutions)) setInstitutions(data.institutions);
+      if (Array.isArray(data.payments)) setPayments(data.payments);
+      if (Array.isArray(data.leads)) setLeads(data.leads);
+      if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
+      if (Array.isArray(data.users)) setInstUsers(data.users);
+    } catch {
+      // Keep current state on network hiccup
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void refreshAll();
+  }, [refreshAll]);
 
   // Live KPI metrics
   const totalInstCount = institutions.length;
@@ -127,7 +151,7 @@ export const SuperAdminDashboard: React.FC = () => {
     Enterprise: { priceMonthlyPaise: 499900, limit: 10000 }
   };
 
-  const handleCreateTenant = (e: React.FormEvent) => {
+  const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newInstName.trim() || !newInstSlug.trim() || !newInstEmail.trim() || !newAdminLoginId.trim() || !newAdminPassword.trim()) {
       alert('Please fill institution details, login ID, and password.');
@@ -135,62 +159,34 @@ export const SuperAdminDashboard: React.FC = () => {
     }
 
     const cleanSlug = newInstSlug.toLowerCase().replace(/[^a-z0-9-]/g, '');
-    const nextYear = new Date();
-    nextYear.setFullYear(nextYear.getFullYear() + 1);
-    const expiryStr = nextYear.toISOString().split('T')[0];
-
-    const created = erpStore.createInstitution({
-      name: newInstName.trim(),
-      slug: cleanSlug,
-      type: newInstType,
-      contactEmail: newInstEmail.trim(),
-      contactPhone: newInstPhone.trim() || '+91 98000 00000',
-      address: {
-        line1: 'Main Campus',
-        city: newInstCity.trim() || 'India',
-        state: 'UP',
-        postalCode: '201301'
-      },
-      branding: {
-        primaryColor: '#1e40af',
-        currencySymbol: '₹'
-      },
-      subscription: {
-        planName: newPlanName,
-        priceMonthlyPaise: planDefaults[newPlanName].priceMonthlyPaise,
-        studentLimit: Number(newStudentLimit) || planDefaults[newPlanName].limit,
-        status: 'ACTIVE',
-        expiresAt: expiryStr
-      }
-    });
-
-    // Create dedicated Login ID & Password for the new college
-    erpStore.createUserCredential({
-      loginId: newAdminLoginId.trim().toUpperCase(),
-      email: newInstEmail.trim(),
-      password: newAdminPassword,
-      fullName: newAdminName.trim() || `${newInstName.trim()} Admin`,
-      role: 'INSTITUTION_ADMIN',
-      institutionId: created.id,
-      institutionSlug: created.slug,
-      isActive: true
-    });
-
-    // Optionally record initial SaaS onboarding payment
     const initAmtPaise = rupeesToPaise(initialPaymentRupees);
-    if (initAmtPaise > 0) {
-      erpStore.recordSaasPaymentAndRenew({
-        institutionId: created.id,
+
+    const res = await fetch('/api/super-admin/institutions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        name: newInstName.trim(),
+        slug: cleanSlug,
+        type: newInstType,
+        contactEmail: newInstEmail.trim(),
+        contactPhone: newInstPhone.trim() || '+91 98000 00000',
+        city: newInstCity.trim() || 'India',
         planName: newPlanName,
-        billingCycle: 'ANNUAL',
-        amountPaise: initAmtPaise,
-        paymentMode: 'UPI',
-        notes: 'Initial onboarding subscription payment',
-        recordedBy: currentUser?.fullName || 'Platform Owner'
-      });
+        studentLimit: Number(newStudentLimit) || planDefaults[newPlanName].limit,
+        adminName: newAdminName.trim() || `${newInstName.trim()} Admin`,
+        adminLoginId: newAdminLoginId.trim().toUpperCase(),
+        adminPassword: newAdminPassword,
+        initialPaymentPaise: initAmtPaise,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Could not onboard college.');
+      return;
     }
 
-    refreshAll();
+    await refreshAll();
     setShowProvisionModal(false);
     setNewInstName('');
     setNewInstSlug('');
@@ -221,7 +217,7 @@ export const SuperAdminDashboard: React.FC = () => {
     setRenewAmountRupees(String(baseMonthlyRupees * months));
   };
 
-  const handleRenewSubmit = (e: React.FormEvent) => {
+  const handleRenewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!renewTargetInst) return;
 
@@ -231,21 +227,47 @@ export const SuperAdminDashboard: React.FC = () => {
       return;
     }
 
-    const { payment } = erpStore.recordSaasPaymentAndRenew({
-      institutionId: renewTargetInst.id,
-      planName: renewPlan,
-      billingCycle: renewCycle,
-      amountPaise: amtPaise,
-      paymentMode: renewMode,
-      transactionRef: renewRef.trim() || undefined,
-      studentLimit: planDefaults[renewPlan].limit,
-      notes: renewNotes.trim() || undefined,
-      recordedBy: currentUser?.fullName || 'Platform Owner'
+    const res = await fetch('/api/super-admin/institutions', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'RENEW_SUBSCRIPTION',
+        institutionId: renewTargetInst.id,
+        planName: renewPlan,
+        billingCycle: renewCycle,
+        amountPaise: amtPaise,
+        paymentMode: renewMode,
+        transactionRef: renewRef.trim() || undefined,
+        notes: renewNotes.trim() || undefined,
+        idempotencyKey: generateIdempotencyKey(),
+      }),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || 'Renewal failed.');
+      return;
+    }
 
-    refreshAll();
+    await refreshAll();
     setRenewTargetInst(null);
-    setPrintPayment(payment);
+    if (data.payment) {
+      setPrintPayment({
+        id: data.payment.id,
+        invoiceNumber: data.payment.invoice_number,
+        institutionId: renewTargetInst.id,
+        institutionName: renewTargetInst.name,
+        planName: data.payment.plan_name,
+        billingCycle: data.payment.billing_cycle,
+        amountPaise: Number(data.payment.amount_paise),
+        paymentMode: data.payment.payment_mode,
+        transactionRef: data.payment.transaction_ref || undefined,
+        paidOn: new Date(data.payment.paid_on).toISOString().split('T')[0],
+        extendedUntil: new Date(data.payment.extended_until).toISOString().split('T')[0],
+        recordedBy: currentUser?.fullName || 'Platform Owner',
+        notes: data.payment.notes || undefined,
+      });
+    }
   };
 
   const openEditSubModal = (inst: Institution) => {
@@ -256,67 +278,99 @@ export const SuperAdminDashboard: React.FC = () => {
     setEditExpiresAt(inst.subscription.expiresAt);
   };
 
-  const handleEditSubSubmit = (e: React.FormEvent) => {
+  const handleEditSubSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editSubInst) return;
 
-    erpStore.updateInstitutionSubscription(editSubInst.id, {
-      planName: editPlan,
-      priceMonthlyPaise: planDefaults[editPlan].priceMonthlyPaise,
-      status: editStatus,
-      studentLimit: Number(editLimit),
-      expiresAt: editExpiresAt,
-      isActive: editStatus !== 'EXPIRED'
+    await fetch('/api/super-admin/institutions', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'UPDATE_SUBSCRIPTION',
+        institutionId: editSubInst.id,
+        planName: editPlan,
+        status: editStatus,
+        studentLimit: Number(editLimit),
+        expiresAt: editExpiresAt,
+      }),
     });
 
-    refreshAll();
+    await refreshAll();
     setEditSubInst(null);
   };
 
-  const openCredsModal = (inst: Institution) => {
+  const openCredsModal = async (inst: Institution) => {
     setCredsTargetInst(inst);
-    setInstUsers(erpStore.getUsersByInstitution(inst.id));
+    setInstUsers([]);
     setEditingUserId(null);
     setAddCredName('');
     setAddCredLoginId('');
     setAddCredEmail('');
     setAddCredPassword('');
+    await refreshAll(inst.id);
   };
 
-  const handleSaveUserEdit = (userId: string) => {
-    erpStore.updateUserCredential(userId, {
-      loginId: editUserLoginId.trim().toUpperCase(),
-      password: editUserPassword
+  const handleSaveUserEdit = async (userId: string) => {
+    const res = await fetch('/api/super-admin/institutions', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'RESET_CREDENTIAL',
+        userId,
+        loginId: editUserLoginId.trim().toUpperCase(),
+        password: editUserPassword,
+      }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not reset credentials.');
+      return;
+    }
     setEditingUserId(null);
-    refreshAll();
+    await refreshAll(credsTargetInst?.id);
   };
 
-  const handleAddCredential = (e: React.FormEvent) => {
+  const handleAddCredential = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!credsTargetInst || !addCredName.trim() || !addCredLoginId.trim() || !addCredEmail.trim() || !addCredPassword.trim()) return;
 
-    erpStore.createUserCredential({
-      fullName: addCredName.trim(),
-      loginId: addCredLoginId.trim().toUpperCase(),
-      email: addCredEmail.trim(),
-      password: addCredPassword,
-      role: addCredRole,
-      institutionId: credsTargetInst.id,
-      institutionSlug: credsTargetInst.slug,
-      isActive: true
+    const res = await fetch('/api/super-admin/institutions', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        action: 'CREATE_CREDENTIAL',
+        institutionId: credsTargetInst.id,
+        fullName: addCredName.trim(),
+        loginId: addCredLoginId.trim().toUpperCase(),
+        email: addCredEmail.trim(),
+        password: addCredPassword,
+        role: addCredRole,
+      }),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not add login.');
+      return;
+    }
 
     setAddCredName('');
     setAddCredLoginId('');
     setAddCredEmail('');
     setAddCredPassword('');
-    refreshAll();
+    await refreshAll(credsTargetInst.id);
   };
 
-  const handleToggleStatus = (id: string) => {
-    erpStore.toggleInstitutionStatus(id);
-    refreshAll();
+  const handleToggleStatus = async (id: string) => {
+    await fetch('/api/super-admin/institutions', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ action: 'TOGGLE_STATUS', institutionId: id }),
+    });
+    await refreshAll();
   };
 
   return (
@@ -441,6 +495,16 @@ export const SuperAdminDashboard: React.FC = () => {
         >
           <PhoneCall className="w-4 h-4" />
           <span>Demo Leads ({leads.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveSubTab('AUDIT')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors ${
+            activeSubTab === 'AUDIT' ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>Audit Explorer ({auditLogs.length})</span>
         </button>
       </div>
 
@@ -717,9 +781,18 @@ export const SuperAdminDashboard: React.FC = () => {
                       <td className="py-3.5 px-4">
                         <select
                           value={lead.status}
-                          onChange={(e) => {
-                            erpStore.updateDemoRequestStatus(lead.id, e.target.value as DemoRequest['status']);
-                            refreshAll();
+                          onChange={async (e) => {
+                            await fetch('/api/super-admin/institutions', {
+                              method: 'PATCH',
+                              headers: { 'content-type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({
+                                action: 'UPDATE_DEMO_STATUS',
+                                leadId: lead.id,
+                                status: e.target.value,
+                              }),
+                            });
+                            await refreshAll();
                           }}
                           className="px-2 py-1 text-[11px] font-bold rounded border border-slate-200 bg-slate-50"
                         >
@@ -727,6 +800,70 @@ export const SuperAdminDashboard: React.FC = () => {
                           <option value="CONTACTED">CONTACTED</option>
                           <option value="ONBOARDED">ONBOARDED</option>
                         </select>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 4: PLATFORM SECURITY & FINANCIAL AUDIT EXPLORER
+          ========================================================================= */}
+      {activeSubTab === 'AUDIT' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-5 border-b border-slate-200">
+            <h2 className="text-base font-bold font-headline text-slate-900">
+              Security &amp; Financial Audit Trail
+            </h2>
+            <p className="text-xs text-slate-500">
+              Immutable append-only Neon PostgreSQL audit records across all tenant operations and blocked tampering attempts
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 uppercase font-semibold text-[10px]">
+                <tr>
+                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4">Action</th>
+                  <th className="py-3 px-4">Institution</th>
+                  <th className="py-3 px-4">Target Entity</th>
+                  <th className="py-3 px-4">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-slate-400">
+                      No audit events recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  auditLogs.map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50">
+                      <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
+                        {new Date(log.createdAt).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                            log.action.includes('BLOCKED')
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-slate-100 text-slate-800'
+                          }`}
+                        >
+                          {log.action}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-slate-800">{log.institutionName}</td>
+                      <td className="py-3 px-4 font-mono text-slate-600">
+                        {log.entityName} ({log.entityId.slice(0, 8)}...)
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-slate-500 max-w-xs truncate">
+                        {JSON.stringify(log.details)}
                       </td>
                     </tr>
                   ))
@@ -1176,7 +1313,6 @@ export const SuperAdminDashboard: React.FC = () => {
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
                     {instUsers.map((u) => {
                       const isEditing = editingUserId === u.id;
-                      const showPw = !!showPassMap[u.id];
 
                       return (
                         <div key={u.id} className="p-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1202,7 +1338,7 @@ export const SuperAdminDashboard: React.FC = () => {
                                 className="w-28 p-1.5 border border-slate-300 rounded font-mono text-[11px]"
                               />
                               <input
-                                type="text"
+                                type="password"
                                 value={editUserPassword}
                                 onChange={(e) => setEditUserPassword(e.target.value)}
                                 placeholder="New Password"
@@ -1220,21 +1356,14 @@ export const SuperAdminDashboard: React.FC = () => {
                               <span className="px-2 py-1 bg-slate-100 rounded text-slate-800">
                                 ID: {u.loginId || '-'}
                               </span>
-                              <span className="px-2 py-1 bg-slate-100 rounded text-slate-800 flex items-center gap-1.5">
-                                <span>PW: {showPw ? u.password : '••••••••'}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setShowPassMap(p => ({ ...p, [u.id]: !p[u.id] }))}
-                                  className="text-slate-500 hover:text-blue-700"
-                                >
-                                  {showPw ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                                </button>
+                              <span className="px-2 py-1 bg-emerald-50 border border-emerald-200 rounded text-emerald-800">
+                                scrypt (Hashed)
                               </span>
                               <button
                                 onClick={() => {
                                   setEditingUserId(u.id);
                                   setEditUserLoginId(u.loginId || '');
-                                  setEditUserPassword(u.password || '');
+                                  setEditUserPassword('');
                                 }}
                                 className="px-2 py-1 text-blue-700 hover:bg-blue-50 rounded font-sans font-semibold"
                               >

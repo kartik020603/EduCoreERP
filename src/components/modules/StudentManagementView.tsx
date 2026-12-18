@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth-context';
 import { erpStore } from '@/lib/data/store';
 import { Student } from '@/types/erp.types';
 import { formatINR, rupeesToPaise } from '@/lib/finance';
+import { StudentDocumentsVault } from '@/components/modules/StudentDocumentsVault';
 import { 
   Search, 
   Plus, 
@@ -31,7 +32,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
   onOpenAdmissionModal,
   onOpenPaymentModal
 }) => {
-  const { currentInstitution } = useAuth();
+  const { currentInstitution, refreshInstitution } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedClass, setSelectedClass] = useState('ALL');
   const [selectedStatus, setSelectedStatus] = useState('ALL');
@@ -78,7 +79,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     setEditTotalFeeRupees(String(Math.round(s.totalFeePaise / 100)));
   };
 
-  const handleSaveStudentEdit = (e: React.FormEvent) => {
+  const handleSaveStudentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStudent) return;
     if (!editFirstName.trim() || !editLastName.trim() || !editClassName.trim() || !editParentName.trim() || !editParentPhone.trim()) {
@@ -89,59 +90,89 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     const parsedTotalPaise = Math.max(editingStudent.paidFeePaise, rupeesToPaise(editTotalFeeRupees));
     const updatedBalancePaise = Math.max(0, parsedTotalPaise - editingStudent.paidFeePaise);
 
-    const updated = erpStore.updateStudent(editingStudent.id, {
-      firstName: editFirstName.trim(),
-      lastName: editLastName.trim(),
-      gender: editGender,
-      dob: editDob,
-      bloodGroup: editBloodGroup.trim() || undefined,
-      category: editCategory.trim() || 'General',
-      rollNumber: editRollNumber.trim() || editingStudent.rollNumber,
-      admissionNumber: editAdmissionNumber.trim() || editingStudent.admissionNumber,
-      className: editClassName.trim(),
-      sectionName: editSectionName.trim() || 'Section A',
-      parentName: editParentName.trim(),
-      parentPhone: editParentPhone.trim(),
-      emergencyPhone: editParentPhone.trim(),
-      address: editAddress.trim() || '-',
-      status: editStatus,
-      totalFeePaise: parsedTotalPaise,
-      balanceFeePaise: updatedBalancePaise
-    });
+    try {
+      const res = await fetch(`/api/erp/students/${editingStudent.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          firstName: editFirstName.trim(),
+          lastName: editLastName.trim(),
+          gender: editGender,
+          dob: editDob,
+          bloodGroup: editBloodGroup.trim() || undefined,
+          category: editCategory.trim() || 'General',
+          rollNumber: editRollNumber.trim() || editingStudent.rollNumber,
+          admissionNumber: editAdmissionNumber.trim() || editingStudent.admissionNumber,
+          className: editClassName.trim(),
+          sectionName: editSectionName.trim() || 'Section A',
+          parentName: editParentName.trim(),
+          parentPhone: editParentPhone.trim(),
+          emergencyPhone: editParentPhone.trim(),
+          address: editAddress.trim() || '-',
+          status: editStatus,
+          totalFeePaise: parsedTotalPaise,
+          balanceFeePaise: updatedBalancePaise,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Could not update student record.');
+        return;
+      }
 
-    if (updated && viewingStudent?.id === editingStudent.id) {
-      setViewingStudent({ ...updated });
+      await refreshInstitution();
+      if (viewingStudent?.id === editingStudent.id) {
+        const refreshed = erpStore.getStudentById(editingStudent.id);
+        if (refreshed) setViewingStudent({ ...refreshed });
+      }
+      setEditingStudent(null);
+      setLocalTick(t => t + 1);
+    } catch {
+      alert('Network error while saving student record.');
     }
-    setEditingStudent(null);
-    setLocalTick(t => t + 1);
   };
 
   const openCredentialsModal = (s: Student) => {
     setEditingCredStudent(s);
     setCredLoginId(s.portalLoginId || s.admissionNumber);
-    setCredPassword(s.portalPassword || 'Student@2026');
+    setCredPassword('');
     setCredError('');
-    setShowCredPassword(true);
+    setShowCredPassword(false);
   };
 
-  const handleSaveCredentials = (e: React.FormEvent) => {
+  const handleSaveCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCredStudent) return;
     setCredError('');
-    const res = erpStore.updateStudentPortalCredentials(
-      editingCredStudent.id,
-      credLoginId,
-      credPassword
-    );
-    if (!res.success) {
-      setCredError(res.error || 'Could not update login credentials.');
-      return;
+    try {
+      const res = await fetch(`/api/erp/students/${editingCredStudent.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'UPDATE_PORTAL_CREDENTIALS',
+          portalLoginId: credLoginId,
+          portalPassword: credPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCredError(data.error || 'Could not update login credentials.');
+        return;
+      }
+      await refreshInstitution();
+      if (viewingStudent?.id === editingCredStudent.id) {
+        const refreshed = erpStore.getStudentById(editingCredStudent.id);
+        if (refreshed) setViewingStudent({ ...refreshed });
+      }
+      setEditingCredStudent(null);
+      setLocalTick(t => t + 1);
+    } catch {
+      setCredError('Network error while saving portal credentials.');
     }
-    if (viewingStudent?.id === editingCredStudent.id && res.student) {
-      setViewingStudent({ ...res.student });
-    }
-    setEditingCredStudent(null);
-    setLocalTick(t => t + 1);
   };
 
   const students = erpStore.getStudents(currentInstitution.id);
@@ -472,6 +503,11 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                   </div>
                 </div>
               </div>
+
+              <StudentDocumentsVault
+                institutionId={currentInstitution.id}
+                studentId={viewingStudent.id}
+              />
             </div>
 
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">

@@ -37,15 +37,38 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [publicInstitutions, setPublicInstitutions] = useState<
+    { id: string; slug: string; name: string; type: string; city?: string }[]
+  >([]);
 
   useEffect(() => {
     setMode(initialMode);
     setErrorMsg('');
   }, [initialMode]);
 
-  const activeInstitutions = erpStore
-    .getInstitutions()
-    .filter(i => i.isActive && i.subscription.status !== 'EXPIRED');
+  useEffect(() => {
+    let active = true;
+    fetch('/api/public/institutions')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.institutions)) {
+          setPublicInstitutions(data.institutions);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeInstitutions =
+    publicInstitutions.length > 0
+      ? publicInstitutions
+      : erpStore
+          .getInstitutions()
+          .filter(i => i.isActive && i.subscription.status !== 'EXPIRED')
+          .map(i => ({ id: i.id, slug: i.slug, name: i.name, type: i.type, city: i.address.city }));
 
   const handleModeSwitch = (nextMode: 'INSTITUTE' | 'STUDENT') => {
     setMode(nextMode);
@@ -54,7 +77,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setPassword('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -68,14 +91,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         return;
       }
 
-      const res = loginStudent(selectedInstitutionId, identifier, password);
-      if (!res.success || !res.user) {
-        setErrorMsg(res.error || 'Invalid Student User ID or Password.');
-        return;
-      }
-
-      if (onLoginSuccess) {
-        onLoginSuccess(res.user.role);
+      setIsSubmitting(true);
+      try {
+        const res = await loginStudent(selectedInstitutionId, identifier, password);
+        if (!res.success || !res.user) {
+          setErrorMsg(res.error || 'Invalid Student User ID or Password.');
+          return;
+        }
+        if (onLoginSuccess) {
+          onLoginSuccess(res.user.role);
+        }
+      } finally {
+        setIsSubmitting(false);
       }
       return;
     }
@@ -85,14 +112,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       return;
     }
 
-    const res = login(identifier, password);
-    if (!res.success || !res.user) {
-      setErrorMsg(res.error || 'Invalid credentials.');
-      return;
-    }
+    setIsSubmitting(true);
+    try {
+      const res = await login(identifier, password);
+      if (!res.success || !res.user) {
+        setErrorMsg(res.error || 'Invalid credentials.');
+        return;
+      }
 
-    if (onLoginSuccess) {
-      onLoginSuccess(res.user.role);
+      if (onLoginSuccess) {
+        onLoginSuccess(res.user.role);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -273,7 +305,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       <option value="">-- Select Your Institution --</option>
                       {activeInstitutions.map((inst) => (
                         <option key={inst.id} value={inst.id}>
-                          {inst.name} ({inst.address.city})
+                          {inst.name}{inst.city ? ` (${inst.city})` : ''}
                         </option>
                       ))}
                     </select>
@@ -333,14 +365,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className={`w-full py-3.5 px-6 rounded-lg text-white font-headline font-semibold text-sm tracking-wide shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    disabled={isSubmitting}
+                    className={`w-full py-3.5 px-6 rounded-lg text-white font-headline font-semibold text-sm tracking-wide shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
                       isStudentMode
                         ? 'bg-[#00563a] hover:bg-[#00442d]'
                         : 'bg-[#1e40af] hover:bg-[#00288e]'
                     }`}
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>{isStudentMode ? 'Sign In to Student Portal' : 'Sign In to Workspace'}</span>
+                    <span>
+                      {isSubmitting
+                        ? 'Verifying...'
+                        : isStudentMode
+                        ? 'Sign In to Student Portal'
+                        : 'Sign In to Workspace'}
+                    </span>
                   </button>
                 </div>
               </form>

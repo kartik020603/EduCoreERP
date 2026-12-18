@@ -6,13 +6,25 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed:dev": "node scripts/seed-phase1-dev.mjs",
+    "db:seed:phase2": "node scripts/seed-phase2-dev.mjs",
+    "db:seed:phase3": "node scripts/seed-phase3-dev.mjs",
+    "test:phase1": "node scripts/test-phase1.mjs",
+    "test:phase2": "node scripts/test-phase2.mjs",
+    "test:phase3": "node scripts/test-phase3.mjs",
+    "test:phase4-6": "node scripts/test-phases-4-6.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1",
+    "@neon/config": "^1.18.0",
+    "@neon/env": "^2.1.28",
+    "@neondatabase/serverless": "^1.2.2",
+    "better-auth": "^1.7.30",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
     "next": "15.2.1",
+    "pg": "^8.23.1",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "tailwind-merge": "^3.0.2"
@@ -20,6 +32,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.9",
     "@types/node": "^22.13.9",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "postcss": "^8.5.3",

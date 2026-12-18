@@ -46,15 +46,19 @@ export const MainWebsite: React.FC<MainWebsiteProps> = ({
   const [instType, setInstType] = useState('School (CBSE / ICSE / State Board)');
   const [formSubmitted, setFormSubmitted] = useState(false);
 
-  const handleDemoSubmit = (e: React.FormEvent) => {
+  const handleDemoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!instName.trim() || !phone.trim()) return;
 
-    erpStore.addDemoRequest({
-      institutionName: instName.trim(),
-      phone: phone.trim(),
-      institutionType: instType
-    });
+    await fetch('/api/public/demo-requests', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        institutionName: instName.trim(),
+        phone: phone.trim(),
+        institutionType: instType,
+      }),
+    }).catch(() => {});
 
     setInstName('');
     setPhone('');

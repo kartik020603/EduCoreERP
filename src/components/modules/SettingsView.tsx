@@ -5,12 +5,17 @@ import { useAuth } from '@/lib/auth-context';
 import { erpStore } from '@/lib/data/store';
 import { formatINR } from '@/lib/finance';
 import { FinancialYearModal } from '@/components/modals/FinancialYearModal';
-import { Building, Palette, Save, ShieldCheck, Calendar, History, ArrowUpRight } from 'lucide-react';
+import {
+  downloadLocalStorageBackupJson,
+  exportLocalStorageErpBundle,
+} from '@/lib/migration/localStorageExport';
+import { Building, Palette, Save, ShieldCheck, Calendar, History, ArrowUpRight, Download, UploadCloud } from 'lucide-react';
 
 export const SettingsView: React.FC = () => {
   const { currentInstitution, viewingSession, switchViewingSession, setCurrentInstitution, refreshInstitution } = useAuth();
   const [isFyModalOpen, setIsFyModalOpen] = useState(false);
   const [fySuccessMsg, setFySuccessMsg] = useState('');
+  const [migrationStatus, setMigrationStatus] = useState('');
   const [, setLocalTick] = useState(0);
 
   const [instName, setInstName] = useState(currentInstitution.name);
@@ -284,13 +289,78 @@ export const SettingsView: React.FC = () => {
         isOpen={isFyModalOpen}
         onClose={() => setIsFyModalOpen(false)}
         institution={currentInstitution}
-        onSuccess={(newSession) => {
-          refreshInstitution();
+        onSuccess={async (newSession) => {
+          await refreshInstitution();
           setFySuccessMsg(`Financial & Academic session switched cleanly to ${newSession}. Teachers, classes, subjects, timetable, and fee configurations were carried forward; student enrollments are ready for new ${newSession} admissions.`);
           setLocalTick(t => t + 1);
           setTimeout(() => setFySuccessMsg(''), 8000);
         }}
       />
+
+      {/* Legacy Browser Storage Safe Backup & PostgreSQL Import */}
+      <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-xs space-y-4 text-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h3 className="font-bold text-slate-900 text-sm font-headline flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-700" />
+              <span>Neon Cloud Backup &amp; Legacy Browser Data Migration</span>
+            </h3>
+            <p className="text-slate-500 mt-0.5">
+              Safely export any existing browser localStorage records to JSON or import your verified tenant records into Neon PostgreSQL.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                downloadLocalStorageBackupJson();
+                setMigrationStatus('Downloaded local browser backup JSON file safely.');
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download JSON Backup</span>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const bundle = exportLocalStorageErpBundle();
+                if (!bundle) {
+                  setMigrationStatus('No local browser storage available in this session.');
+                  return;
+                }
+                const res = await fetch('/api/erp/import-local', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  credentials: 'include',
+                  body: JSON.stringify({
+                    institutionId: currentInstitution.id,
+                    data: bundle.data,
+                  }),
+                });
+                const payload = await res.json();
+                if (!res.ok) {
+                  setMigrationStatus(payload.error || 'Import failed.');
+                  return;
+                }
+                await refreshInstitution();
+                setMigrationStatus(
+                  `Migrated cleanly: ${payload.summary.teachersImported} teachers, ${payload.summary.classesImported} classes, ${payload.summary.studentsImported} students.`
+                );
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-600 cursor-pointer"
+            >
+              <UploadCloud className="w-3.5 h-3.5" />
+              <span>Sync Local Records to Neon</span>
+            </button>
+          </div>
+        </div>
+        {migrationStatus && (
+          <p className="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 font-medium">
+            {migrationStatus}
+          </p>
+        )}
+      </div>
     </div>
   );
 };

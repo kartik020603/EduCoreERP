@@ -2385,6 +2385,60 @@ class ErpDataStore {
     return false;
   }
 
+  // --- Server Hydration (Neon PostgreSQL Source of Truth) ---
+  hydrateFromServerWorkspace(workspace: {
+    institution: Institution;
+    activeSession?: string;
+    sessionArchives?: SessionArchive[];
+    teachers?: Teacher[];
+    classes?: AcademicClass[];
+    subjects?: Subject[];
+    feeHeads?: FeeHeadConfig[];
+    discountRules?: DiscountRule[];
+    students?: Student[];
+    transactions?: FeeTransaction[];
+    attendance?: AttendanceRecord[];
+    exams?: Examination[];
+    marks?: ExamMark[];
+    periods?: PeriodDefinition[];
+    timetable?: TimetableSlot[];
+    notices?: Notice[];
+  }) {
+    const inst = workspace.institution;
+    const idx = this.institutions.findIndex(i => i.id === inst.id);
+    if (idx >= 0) {
+      this.institutions[idx] = { ...inst };
+    } else {
+      this.institutions.push({ ...inst });
+    }
+
+    const replaceTenantRows = <T extends { institutionId: string }>(arr: T[], incoming?: T[]): T[] => {
+      if (!incoming) return arr;
+      return [...incoming, ...arr.filter(item => item.institutionId !== inst.id)];
+    };
+
+    if (workspace.activeSession && workspace.activeSession !== inst.academicSession) {
+      this.viewingSessions[inst.id] = workspace.activeSession;
+    } else {
+      this.viewingSessions[inst.id] = null;
+    }
+
+    this.teachers = replaceTenantRows(this.teachers, workspace.teachers);
+    this.classes = replaceTenantRows(this.classes, workspace.classes);
+    this.subjects = replaceTenantRows(this.subjects, workspace.subjects);
+    this.feeHeads = replaceTenantRows(this.feeHeads, workspace.feeHeads);
+    this.discounts = replaceTenantRows(this.discounts, workspace.discountRules);
+    this.students = replaceTenantRows(this.students, workspace.students);
+    this.transactions = replaceTenantRows(this.transactions, workspace.transactions);
+    this.attendance = replaceTenantRows(this.attendance, workspace.attendance);
+    this.exams = replaceTenantRows(this.exams, workspace.exams);
+    this.marks = replaceTenantRows(this.marks, workspace.marks);
+    this.periods = replaceTenantRows(this.periods, workspace.periods);
+    this.timetable = replaceTenantRows(this.timetable, workspace.timetable);
+    this.notices = replaceTenantRows(this.notices, workspace.notices);
+    this.sessionArchives = replaceTenantRows(this.sessionArchives, workspace.sessionArchives);
+  }
+
   // --- Notices ---
   getNotices(institutionId: string): Notice[] {
     return this.notices.filter(n => n.institutionId === institutionId);

@@ -93,10 +93,10 @@ function ErpAppContent() {
     setIsPaymentOpen(true);
   };
 
-  const handlePaymentSuccess = (tx: FeeTransaction) => {
+  const handlePaymentSuccess = async (tx: FeeTransaction) => {
     setSelectedReceiptTx(tx);
     setIsReceiptOpen(true);
-    refreshInstitution();
+    await refreshInstitution();
     setDataVersion(v => v + 1);
   };
 
@@ -211,8 +211,8 @@ function ErpAppContent() {
             institutionId={currentInstitution.id}
             isOpen={isAdmissionOpen}
             onClose={() => setIsAdmissionOpen(false)}
-            onStudentAdded={(newStudent) => {
-              refreshInstitution();
+            onStudentAdded={async (newStudent) => {
+              await refreshInstitution();
               setDataVersion(v => v + 1);
               alert(`Student ${newStudent.firstName} ${newStudent.lastName} successfully enrolled with Admission #${newStudent.admissionNumber}!`);
             }}

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 
 export const TimetableManagementView: React.FC = () => {
-  const { currentInstitution } = useAuth();
+  const { currentInstitution, refreshInstitution } = useAuth();
   const classes = erpStore.getClasses(currentInstitution.id);
 
   // Build Class + Section schedule options (e.g. "Class 10 — Section A")
@@ -105,7 +105,7 @@ export const TimetableManagementView: React.FC = () => {
   const days: TimetableSlot['dayOfWeek'][] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
 
   // Handle Add Timetable Slot
-  const handleAddSlot = (e: React.FormEvent) => {
+  const handleAddSlot = async (e: React.FormEvent) => {
     e.preventDefault();
     setConflictError(null);
 
@@ -121,31 +121,49 @@ export const TimetableManagementView: React.FC = () => {
     const periodDef = periods.find(p => p.periodNumber === Number(selectedPeriodNum));
     const timeRange = periodDef ? periodDef.timeRange : '09:00 AM - 10:00 AM';
 
-    const result = erpStore.addTimetableSlot({
-      institutionId: currentInstitution.id,
-      className: selectedClass,
-      sectionName: selectedSection || undefined,
-      dayOfWeek,
-      periodNumber: Number(selectedPeriodNum),
-      timeRange,
-      subject: selectedSubject,
-      teacherName: selectedTeacher,
-      roomNumber,
-      isBreak: false
+    const res = await fetch('/api/erp/timetable', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'ADD_SLOT',
+        className: selectedClass,
+        sectionName: selectedSection || undefined,
+        dayOfWeek,
+        periodNumber: Number(selectedPeriodNum),
+        timeRange,
+        subject: selectedSubject,
+        teacherName: selectedTeacher,
+        roomNumber,
+        isBreak: false,
+      }),
     });
+    const result = await res.json();
 
-    if (!result.success) {
-      setConflictError(result.conflictError || 'Conflict detected! Teacher or Room is already booked for this period.');
+    if (!res.ok || !result.success) {
+      setConflictError(result.conflictError || result.error || 'Conflict detected! Teacher or Room is already booked for this period.');
     } else {
+      await refreshInstitution();
       setShowAddSlotModal(false);
       setConflictError(null);
-      setSlotTick(t => t + 1);
+      refreshData();
     }
   };
 
-  const handleDeleteSlot = (slotId: string) => {
-    erpStore.deleteTimetableSlot(slotId);
-    setSlotTick(t => t + 1);
+  const handleDeleteSlot = async (slotId: string) => {
+    await fetch('/api/erp/timetable', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: 'DELETE_SLOT',
+        slotId,
+      }),
+    });
+    await refreshInstitution();
+    refreshData();
   };
 
   // Open modal for Add vs Edit Period
@@ -171,27 +189,32 @@ export const TimetableManagementView: React.FC = () => {
   };
 
   // Handle Add or Edit Period
-  const handleAddPeriodSubmit = (e: React.FormEvent) => {
+  const handleAddPeriodSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newPeriodName.trim() || (newPeriodIsBreak ? 'Break / Recess' : `Period ${newPeriodNumber}`);
     const timeRange = `${newPeriodStartTime.trim()} - ${newPeriodEndTime.trim()}`;
 
-    if (editingPeriodId) {
-      erpStore.updatePeriod(editingPeriodId, {
+    const res = await fetch('/api/erp/timetable', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        institutionId: currentInstitution.id,
+        action: editingPeriodId ? 'UPDATE_PERIOD' : 'ADD_PERIOD',
+        periodId: editingPeriodId || undefined,
         periodNumber: Number(newPeriodNumber),
         name,
         timeRange,
-        isBreak: newPeriodIsBreak
-      });
-    } else {
-      erpStore.addPeriod(currentInstitution.id, {
-        periodNumber: Number(newPeriodNumber),
-        name,
-        timeRange,
-        isBreak: newPeriodIsBreak
-      });
+        isBreak: newPeriodIsBreak,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || 'Could not save period.');
+      return;
     }
 
+    await refreshInstitution();
     refreshData();
     setShowAddPeriodModal(false);
     setEditingPeriodId(null);
@@ -199,9 +222,19 @@ export const TimetableManagementView: React.FC = () => {
     setNewPeriodNumber(periods.length + 2);
   };
 
-  const handleDeletePeriod = (periodId: string, name: string) => {
+  const handleDeletePeriod = async (periodId: string, name: string) => {
     if (confirm(`Delete ${name}? Any slot assigned to this period will not be displayed.`)) {
-      erpStore.deletePeriod(periodId);
+      await fetch('/api/erp/timetable', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'DELETE_PERIOD',
+          periodId,
+        }),
+      });
+      await refreshInstitution();
       refreshData();
     }
   };
