@@ -125,7 +125,7 @@ async function main() {
     appUrlObj.password = appPassword;
     const derivedAppUrl = appUrlObj.toString();
 
-    if (fs.existsSync(envPath)) {
+    if (fs.existsSync(envPath) && process.env.SKIP_ENV_FILE_WRITE !== '1') {
       upsertEnvKeys(envPath, {
         EDUCORE_APP_DB_PASSWORD: appPassword,
         DATABASE_APP_URL: derivedAppUrl,

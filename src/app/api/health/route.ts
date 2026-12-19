@@ -15,6 +15,8 @@ export async function GET() {
       database: res.rows[0]?.db_name,
       role: res.rows[0]?.current_role,
       neonBranch: process.env.NEON_BRANCH || 'unknown',
+      authSecretConfigured: Boolean(process.env.BETTER_AUTH_SECRET),
+      restrictedAppPoolConfigured: Boolean(process.env.DATABASE_APP_URL),
     });
   } catch (err) {
     return NextResponse.json(

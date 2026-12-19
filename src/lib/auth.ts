@@ -14,12 +14,37 @@ function getAuthSecret(): string {
   return secret;
 }
 
+function resolveBaseUrl(): string {
+  if (process.env.BETTER_AUTH_URL?.trim()) {
+    return process.env.BETTER_AUTH_URL.trim();
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`;
+  }
+  if (process.env.VERCEL_URL?.trim()) {
+    return `https://${process.env.VERCEL_URL.trim()}`;
+  }
+  return 'http://localhost:3000';
+}
+
+function resolveTrustedOrigins(): string[] {
+  const origins = new Set<string>(['http://localhost:3000']);
+  if (process.env.BETTER_AUTH_URL?.trim()) origins.add(process.env.BETTER_AUTH_URL.trim());
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
+    origins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`);
+  }
+  if (process.env.VERCEL_URL?.trim()) {
+    origins.add(`https://${process.env.VERCEL_URL.trim()}`);
+  }
+  return Array.from(origins);
+}
+
 function createBetterAuth() {
   return betterAuth({
     database: getOwnerPool(),
     secret: getAuthSecret(),
-    baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
-    trustedOrigins: [process.env.BETTER_AUTH_URL || 'http://localhost:3000'],
+    baseURL: resolveBaseUrl(),
+    trustedOrigins: resolveTrustedOrigins(),
     emailAndPassword: {
       enabled: true,
       autoSignIn: false,
