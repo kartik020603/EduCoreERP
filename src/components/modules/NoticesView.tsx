@@ -4,12 +4,13 @@ import React, { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { erpStore } from '@/lib/data/store';
 import { Notice } from '@/types/erp.types';
-import { BellRing, Plus, Calendar, User, AlertCircle, X } from 'lucide-react';
+import { BellRing, Plus, Calendar, User, AlertCircle, X, Loader2 } from 'lucide-react';
 
 export const NoticesView: React.FC = () => {
   const { currentInstitution, currentUser, refreshInstitution } = useAuth();
   const [notices, setNotices] = useState<Notice[]>(erpStore.getNotices(currentInstitution.id));
   const [showModal, setShowModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form states
   const [title, setTitle] = useState('');
@@ -19,32 +20,37 @@ export const NoticesView: React.FC = () => {
 
   const handleCreateNotice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !content) return;
+    if (isSubmitting || !title || !content) return;
 
-    const res = await fetch('/api/erp/notices', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        title,
-        content,
-        date: new Date().toISOString().split('T')[0],
-        target,
-        priority,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not publish notice.');
-      return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/notices', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          title,
+          content,
+          date: new Date().toISOString().split('T')[0],
+          target,
+          priority,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not publish notice.');
+        return;
+      }
+
+      await refreshInstitution();
+      setNotices(erpStore.getNotices(currentInstitution.id));
+      setShowModal(false);
+      setTitle('');
+      setContent('');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    await refreshInstitution();
-    setNotices(erpStore.getNotices(currentInstitution.id));
-    setShowModal(false);
-    setTitle('');
-    setContent('');
   };
 
   return (
@@ -171,9 +177,11 @@ export const NoticesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-lg shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-lg shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Publish Notice
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Publishing...' : 'Publish Notice'}</span>
                 </button>
               </div>
             </form>

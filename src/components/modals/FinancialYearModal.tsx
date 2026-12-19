@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { erpStore } from '@/lib/data/store';
 import { Institution } from '@/types/erp.types';
-import { Calendar, CheckCircle2, AlertTriangle, X, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Calendar, CheckCircle2, AlertTriangle, X, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
 
 export function getNextAcademicSession(currentSession?: string): string {
   const base = (currentSession || '2026-2027').trim();
@@ -35,6 +35,7 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
   const [nextSession, setNextSession] = useState(suggestedNext);
   const [confirmed, setConfirmed] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -55,6 +56,7 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
     if (!confirmed) {
@@ -62,6 +64,7 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
       return;
     }
 
+    setIsSubmitting(true);
     try {
       const res = await fetch('/api/erp/sessions/rollover', {
         method: 'POST',
@@ -82,6 +85,8 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
       onClose();
     } catch {
       setErrorMsg('Network error while transitioning financial year.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -215,10 +220,15 @@ export const FinancialYearModal: React.FC<FinancialYearModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-700 text-white hover:bg-blue-600 transition-colors shadow-xs"
+              disabled={isSubmitting}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-700 text-white hover:bg-blue-600 transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
             >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Start {nextSession || 'New'} Session</span>
+              {isSubmitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <ShieldCheck className="w-4 h-4" />
+              )}
+              <span>{isSubmitting ? 'Switching Session...' : `Start ${nextSession || 'New'} Session`}</span>
             </button>
           </div>
         </form>

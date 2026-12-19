@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { erpStore } from '@/lib/data/store';
 import { AcademicClass, Student, DiscountRule } from '@/types/erp.types';
 import { rupeesToPaise, formatINR, generateIdempotencyKey } from '@/lib/finance';
-import { X, UserPlus, CheckCircle2, Tag, Percent, Sparkles } from 'lucide-react';
+import { X, UserPlus, CheckCircle2, Tag, Percent, Sparkles, Loader2 } from 'lucide-react';
 
 interface AdmissionModalProps {
   institutionId: string;
@@ -48,6 +48,7 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
   // Institute-managed Student Portal Login credentials
   const [portalLoginId, setPortalLoginId] = useState('');
   const [portalPassword, setPortalPassword] = useState('Student@2026');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
@@ -63,6 +64,7 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const effectiveClass = className.trim() || classes[0]?.name || '';
     if (!firstName || !lastName || !parentName || !parentPhone || !effectiveClass) {
       alert('Please fill all mandatory fields (Name, Class, Parent info).');
@@ -73,6 +75,7 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
     const admissionNumber = `ADM-2026-${randomSuffix}`;
     const rollNumber = `${effectiveClass.slice(0, 3).toUpperCase()}-26-${randomSuffix}`;
 
+    setIsSubmitting(true);
     try {
       // Auto-create class in PostgreSQL if tenant has none yet
       if (!classes.some(c => c.name.toLowerCase() === effectiveClass.toLowerCase())) {
@@ -169,6 +172,8 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
       onClose();
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : 'Unable to save student admission.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -484,9 +489,11 @@ export const AdmissionModal: React.FC<AdmissionModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-1.5 px-5 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
             >
-              Confirm & Enroll Student
+              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isSubmitting ? 'Enrolling Student...' : 'Confirm & Enroll Student'}</span>
             </button>
           </div>
         </form>

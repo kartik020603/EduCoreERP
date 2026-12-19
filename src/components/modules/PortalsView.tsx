@@ -350,14 +350,21 @@ export const PortalsView: React.FC<PortalsViewProps> = ({
                     </tr>
                   ) : (
                     studentTransactions.map(tx => (
-                      <tr key={tx.id} className="hover:bg-slate-50/80">
+                      <tr key={tx.id} className={`hover:bg-slate-50/80 ${tx.status === 'REVERSED' ? 'opacity-65 bg-rose-50/30' : ''}`}>
                         <td className="py-3 px-3 font-mono font-bold text-blue-700">{tx.receiptNumber}</td>
                         <td className="py-3 px-3 text-slate-500">{tx.timestamp}</td>
-                        <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">{formatINR(tx.amountPaise)}</td>
+                        <td className={`py-3 px-3 text-right font-mono font-bold ${tx.status === 'REVERSED' ? 'line-through text-slate-400' : 'text-slate-900'}`}>
+                          {formatINR(tx.amountPaise)}
+                        </td>
                         <td className="py-3 px-3">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">
                             {tx.paymentMode}
                           </span>
+                          {tx.status === 'REVERSED' && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">
+                              REVERSED
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-center">
                           <button

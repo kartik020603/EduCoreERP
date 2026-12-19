@@ -27,7 +27,8 @@ import {
   AlertTriangle,
   Printer,
   ShieldCheck,
-  UserPlus
+  UserPlus,
+  Loader2
 } from 'lucide-react';
 
 interface PlatformAuditLog {
@@ -44,6 +45,7 @@ interface PlatformAuditLog {
 export const SuperAdminDashboard: React.FC = () => {
   const { currentUser } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'COLLEGES' | 'PAYMENTS' | 'LEADS' | 'AUDIT'>('COLLEGES');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [institutions, setInstitutions] = useState<Institution[]>(() => erpStore.getInstitutions());
   const [payments, setPayments] = useState<SaasSubscriptionPayment[]>(() => erpStore.getSaasPayments());
@@ -153,6 +155,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const handleCreateTenant = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!newInstName.trim() || !newInstSlug.trim() || !newInstEmail.trim() || !newAdminLoginId.trim() || !newAdminPassword.trim()) {
       alert('Please fill institution details, login ID, and password.');
       return;
@@ -161,42 +164,47 @@ export const SuperAdminDashboard: React.FC = () => {
     const cleanSlug = newInstSlug.toLowerCase().replace(/[^a-z0-9-]/g, '');
     const initAmtPaise = rupeesToPaise(initialPaymentRupees);
 
-    const res = await fetch('/api/super-admin/institutions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        name: newInstName.trim(),
-        slug: cleanSlug,
-        type: newInstType,
-        contactEmail: newInstEmail.trim(),
-        contactPhone: newInstPhone.trim() || '+91 98000 00000',
-        city: newInstCity.trim() || 'India',
-        planName: newPlanName,
-        studentLimit: Number(newStudentLimit) || planDefaults[newPlanName].limit,
-        adminName: newAdminName.trim() || `${newInstName.trim()} Admin`,
-        adminLoginId: newAdminLoginId.trim().toUpperCase(),
-        adminPassword: newAdminPassword,
-        initialPaymentPaise: initAmtPaise,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || 'Could not onboard college.');
-      return;
-    }
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/super-admin/institutions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: newInstName.trim(),
+          slug: cleanSlug,
+          type: newInstType,
+          contactEmail: newInstEmail.trim(),
+          contactPhone: newInstPhone.trim() || '+91 98000 00000',
+          city: newInstCity.trim() || 'India',
+          planName: newPlanName,
+          studentLimit: Number(newStudentLimit) || planDefaults[newPlanName].limit,
+          adminName: newAdminName.trim() || `${newInstName.trim()} Admin`,
+          adminLoginId: newAdminLoginId.trim().toUpperCase(),
+          adminPassword: newAdminPassword,
+          initialPaymentPaise: initAmtPaise,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Could not onboard college.');
+        return;
+      }
 
-    await refreshAll();
-    setShowProvisionModal(false);
-    setNewInstName('');
-    setNewInstSlug('');
-    setNewInstCity('');
-    setNewInstEmail('');
-    setNewInstPhone('');
-    setNewAdminName('');
-    setNewAdminLoginId('');
-    setNewAdminPassword('');
-    setInitialPaymentRupees('');
+      await refreshAll();
+      setShowProvisionModal(false);
+      setNewInstName('');
+      setNewInstSlug('');
+      setNewInstCity('');
+      setNewInstEmail('');
+      setNewInstPhone('');
+      setNewAdminName('');
+      setNewAdminLoginId('');
+      setNewAdminPassword('');
+      setInitialPaymentRupees('');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const openRenewModal = (inst: Institution) => {
@@ -219,7 +227,7 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const handleRenewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!renewTargetInst) return;
+    if (!renewTargetInst || isSubmitting) return;
 
     const amtPaise = rupeesToPaise(renewAmountRupees);
     if (amtPaise <= 0) {
@@ -227,46 +235,51 @@ export const SuperAdminDashboard: React.FC = () => {
       return;
     }
 
-    const res = await fetch('/api/super-admin/institutions', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        action: 'RENEW_SUBSCRIPTION',
-        institutionId: renewTargetInst.id,
-        planName: renewPlan,
-        billingCycle: renewCycle,
-        amountPaise: amtPaise,
-        paymentMode: renewMode,
-        transactionRef: renewRef.trim() || undefined,
-        notes: renewNotes.trim() || undefined,
-        idempotencyKey: generateIdempotencyKey(),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || 'Renewal failed.');
-      return;
-    }
-
-    await refreshAll();
-    setRenewTargetInst(null);
-    if (data.payment) {
-      setPrintPayment({
-        id: data.payment.id,
-        invoiceNumber: data.payment.invoice_number,
-        institutionId: renewTargetInst.id,
-        institutionName: renewTargetInst.name,
-        planName: data.payment.plan_name,
-        billingCycle: data.payment.billing_cycle,
-        amountPaise: Number(data.payment.amount_paise),
-        paymentMode: data.payment.payment_mode,
-        transactionRef: data.payment.transaction_ref || undefined,
-        paidOn: new Date(data.payment.paid_on).toISOString().split('T')[0],
-        extendedUntil: new Date(data.payment.extended_until).toISOString().split('T')[0],
-        recordedBy: currentUser?.fullName || 'Platform Owner',
-        notes: data.payment.notes || undefined,
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/super-admin/institutions', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'RENEW_SUBSCRIPTION',
+          institutionId: renewTargetInst.id,
+          planName: renewPlan,
+          billingCycle: renewCycle,
+          amountPaise: amtPaise,
+          paymentMode: renewMode,
+          transactionRef: renewRef.trim() || undefined,
+          notes: renewNotes.trim() || undefined,
+          idempotencyKey: generateIdempotencyKey(),
+        }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Renewal failed.');
+        return;
+      }
+
+      await refreshAll();
+      setRenewTargetInst(null);
+      if (data.payment) {
+        setPrintPayment({
+          id: data.payment.id,
+          invoiceNumber: data.payment.invoice_number,
+          institutionId: renewTargetInst.id,
+          institutionName: renewTargetInst.name,
+          planName: data.payment.plan_name,
+          billingCycle: data.payment.billing_cycle,
+          amountPaise: Number(data.payment.amount_paise),
+          paymentMode: data.payment.payment_mode,
+          transactionRef: data.payment.transaction_ref || undefined,
+          paidOn: new Date(data.payment.paid_on).toISOString().split('T')[0],
+          extendedUntil: new Date(data.payment.extended_until).toISOString().split('T')[0],
+          recordedBy: currentUser?.fullName || 'Platform Owner',
+          notes: data.payment.notes || undefined,
+        });
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -280,24 +293,29 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const handleEditSubSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editSubInst) return;
+    if (!editSubInst || isSubmitting) return;
 
-    await fetch('/api/super-admin/institutions', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        action: 'UPDATE_SUBSCRIPTION',
-        institutionId: editSubInst.id,
-        planName: editPlan,
-        status: editStatus,
-        studentLimit: Number(editLimit),
-        expiresAt: editExpiresAt,
-      }),
-    });
+    setIsSubmitting(true);
+    try {
+      await fetch('/api/super-admin/institutions', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'UPDATE_SUBSCRIPTION',
+          institutionId: editSubInst.id,
+          planName: editPlan,
+          status: editStatus,
+          studentLimit: Number(editLimit),
+          expiresAt: editExpiresAt,
+        }),
+      });
 
-    await refreshAll();
-    setEditSubInst(null);
+      await refreshAll();
+      setEditSubInst(null);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const openCredsModal = async (inst: Institution) => {
@@ -312,55 +330,65 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   const handleSaveUserEdit = async (userId: string) => {
-    const res = await fetch('/api/super-admin/institutions', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        action: 'RESET_CREDENTIAL',
-        userId,
-        loginId: editUserLoginId.trim().toUpperCase(),
-        password: editUserPassword,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not reset credentials.');
-      return;
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/super-admin/institutions', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'RESET_CREDENTIAL',
+          userId,
+          loginId: editUserLoginId.trim().toUpperCase(),
+          password: editUserPassword,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not reset credentials.');
+        return;
+      }
+      setEditingUserId(null);
+      await refreshAll(credsTargetInst?.id);
+    } finally {
+      setIsSubmitting(false);
     }
-    setEditingUserId(null);
-    await refreshAll(credsTargetInst?.id);
   };
 
   const handleAddCredential = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!credsTargetInst || !addCredName.trim() || !addCredLoginId.trim() || !addCredEmail.trim() || !addCredPassword.trim()) return;
+    if (isSubmitting || !credsTargetInst || !addCredName.trim() || !addCredLoginId.trim() || !addCredEmail.trim() || !addCredPassword.trim()) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/super-admin/institutions', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          action: 'CREATE_CREDENTIAL',
+          institutionId: credsTargetInst.id,
+          fullName: addCredName.trim(),
+          loginId: addCredLoginId.trim().toUpperCase(),
+          email: addCredEmail.trim(),
+          password: addCredPassword,
+          role: addCredRole,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not add login.');
+        return;
+      }
 
-    const res = await fetch('/api/super-admin/institutions', {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        action: 'CREATE_CREDENTIAL',
-        institutionId: credsTargetInst.id,
-        fullName: addCredName.trim(),
-        loginId: addCredLoginId.trim().toUpperCase(),
-        email: addCredEmail.trim(),
-        password: addCredPassword,
-        role: addCredRole,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not add login.');
-      return;
+      setAddCredName('');
+      setAddCredLoginId('');
+      setAddCredEmail('');
+      setAddCredPassword('');
+      await refreshAll(credsTargetInst.id);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setAddCredName('');
-    setAddCredLoginId('');
-    setAddCredEmail('');
-    setAddCredPassword('');
-    await refreshAll(credsTargetInst.id);
   };
 
   const handleToggleStatus = async (id: string) => {
@@ -1053,9 +1081,11 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-lg shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-lg shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Create College Workspace
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Provisioning College...' : 'Create College Workspace'}</span>
                 </button>
               </div>
             </form>
@@ -1181,9 +1211,11 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Confirm Payment &amp; Renew
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Processing Renewal...' : 'Confirm Payment & Renew'}</span>
                 </button>
               </div>
             </form>
@@ -1271,9 +1303,11 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-lg"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold text-white bg-blue-700 hover:bg-blue-600 rounded-lg disabled:opacity-60 cursor-pointer"
                 >
-                  Save Subscription
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Saving...' : 'Save Subscription'}</span>
                 </button>
               </div>
             </form>
@@ -1431,9 +1465,11 @@ export const SuperAdminDashboard: React.FC = () => {
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold"
+                    disabled={isSubmitting}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold disabled:opacity-60 cursor-pointer"
                   >
-                    Create Login Account
+                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isSubmitting ? 'Creating Login...' : 'Create Login Account'}</span>
                   </button>
                 </div>
               </form>

@@ -21,7 +21,8 @@ import {
   Percent,
   Trash2,
   X,
-  Sparkles
+  Sparkles,
+  Loader2
 } from 'lucide-react';
 
 interface FeeManagementViewProps {
@@ -36,6 +37,8 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
   const { currentInstitution, refreshInstitution } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'DUES' | 'TRANSACTIONS' | 'STRUCTURE' | 'DISCOUNTS'>('DUES');
   const [searchTerm, setSearchTerm] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [reversingTxId, setReversingTxId] = useState<string | null>(null);
 
   // Synced store data
   const students = erpStore.getStudents(currentInstitution.id);
@@ -69,107 +72,164 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
 
   const handleCreateFeeHead = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!headName.trim() || !headAmount) return;
+    if (isSubmitting || !headName.trim() || !headAmount) return;
 
-    const res = await fetch('/api/erp/fees', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'CREATE_FEE_HEAD',
-        name: headName.trim(),
-        frequency: headFrequency,
-        amountRupees: Number(headAmount),
-        description: headDescription.trim() || `${headFrequency} fee charge`,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not create fee head.');
-      return;
-    }
-
-    await refreshInstitution();
-    refreshFeeHeads();
-    setIsCreateFeeHeadOpen(false);
-    setHeadName('');
-    setHeadAmount('');
-    setHeadDescription('');
-  };
-
-  const handleDeleteFeeHead = async (id: string, name: string) => {
-    if (confirm(`Delete fee head "${name}"?`)) {
-      await fetch('/api/erp/fees', {
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/fees', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
           institutionId: currentInstitution.id,
-          action: 'DELETE_FEE_HEAD',
-          id,
+          action: 'CREATE_FEE_HEAD',
+          name: headName.trim(),
+          frequency: headFrequency,
+          amountRupees: Number(headAmount),
+          description: headDescription.trim() || `${headFrequency} fee charge`,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not create fee head.');
+        return;
+      }
+
       await refreshInstitution();
       refreshFeeHeads();
+      setIsCreateFeeHeadOpen(false);
+      setHeadName('');
+      setHeadAmount('');
+      setHeadDescription('');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteFeeHead = async (id: string, name: string) => {
+    if (isSubmitting) return;
+    if (confirm(`Delete fee head "${name}"?`)) {
+      setIsSubmitting(true);
+      try {
+        await fetch('/api/erp/fees', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            institutionId: currentInstitution.id,
+            action: 'DELETE_FEE_HEAD',
+            id,
+          }),
+        });
+        await refreshInstitution();
+        refreshFeeHeads();
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
   const handleCreateDiscount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!discountName.trim() || !discountCode.trim()) return;
+    if (isSubmitting || !discountName.trim() || !discountCode.trim()) return;
 
-    const res = await fetch('/api/erp/fees', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'CREATE_DISCOUNT_RULE',
-        name: discountName.trim(),
-        code: discountCode.trim().toUpperCase(),
-        type: discountType,
-        value: Number(discountValue),
-        applicableTo: discountApplicableTo,
-        description: discountDescription.trim() || `${discountValue}${discountType === 'PERCENTAGE' ? '%' : '₹'} discount for qualifying students`,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not create discount rule.');
-      return;
-    }
-
-    await refreshInstitution();
-    refreshDiscounts();
-    setIsCreateDiscountOpen(false);
-
-    // Reset form
-    setDiscountName('');
-    setDiscountCode('');
-    setDiscountValue(20);
-    setDiscountDescription('');
-  };
-
-  const handleDeleteDiscount = async (id: string, name: string) => {
-    if (confirm(`Delete discount rule "${name}"?`)) {
-      await fetch('/api/erp/fees', {
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/fees', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
           institutionId: currentInstitution.id,
-          action: 'DELETE_DISCOUNT_RULE',
-          id,
+          action: 'CREATE_DISCOUNT_RULE',
+          name: discountName.trim(),
+          code: discountCode.trim().toUpperCase(),
+          type: discountType,
+          value: Number(discountValue),
+          applicableTo: discountApplicableTo,
+          description: discountDescription.trim() || `${discountValue}${discountType === 'PERCENTAGE' ? '%' : '₹'} discount for qualifying students`,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not create discount rule.');
+        return;
+      }
+
       await refreshInstitution();
       refreshDiscounts();
+      setIsCreateDiscountOpen(false);
+
+      // Reset form
+      setDiscountName('');
+      setDiscountCode('');
+      setDiscountValue(20);
+      setDiscountDescription('');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteDiscount = async (id: string, name: string) => {
+    if (isSubmitting) return;
+    if (confirm(`Delete discount rule "${name}"?`)) {
+      setIsSubmitting(true);
+      try {
+        await fetch('/api/erp/fees', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            institutionId: currentInstitution.id,
+            action: 'DELETE_DISCOUNT_RULE',
+            id,
+          }),
+        });
+        await refreshInstitution();
+        refreshDiscounts();
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+  };
+
+  const handleReversePayment = async (tx: FeeTransaction) => {
+    if (reversingTxId || isSubmitting || tx.status === 'REVERSED') return;
+    if (
+      !confirm(
+        `Delete / reverse collected fee receipt ${tx.receiptNumber} (${formatINR(tx.amountPaise)}) for ${tx.studentName}?\n\nThis will deduct ${formatINR(tx.amountPaise)} from their paid amount, restore their pending balance, and mark the receipt as REVERSED.`
+      )
+    ) {
+      return;
+    }
+
+    setReversingTxId(tx.id);
+    try {
+      const res = await fetch('/api/erp/fees/reverse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          paymentId: tx.id,
+          reversalType: 'REVERSAL',
+          reason: 'Deleted / reversed from Fee Ledger',
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not reverse collected fee.');
+        return;
+      }
+      await refreshInstitution();
+    } finally {
+      setReversingTxId(null);
     }
   };
 
   // Students with pending dues
   const studentsWithDues = students.filter(s => s.balanceFeePaise > 0);
+  const paidTransactions = transactions.filter(t => t.status !== 'REVERSED');
   const isCleanSandbox =
     currentInstitution.slug === 'clean-sandbox' ||
     currentInstitution.id.startsWith('inst-');
@@ -179,7 +239,7 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
     Boolean(currentInstitution.sessionHistory && currentInstitution.sessionHistory.length > 0);
 
   const todayCollection = useLiveCounts
-    ? transactions.reduce((sum, t) => sum + t.amountPaise, 0)
+    ? paidTransactions.reduce((sum, t) => sum + t.amountPaise, 0)
     : currentInstitution.stats.todayCollectionPaise;
   const monthCollection = useLiveCounts
     ? todayCollection
@@ -303,7 +363,7 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
                 activeSubTab === 'TRANSACTIONS' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Payment History & Receipts ({transactions.length})
+              Payment History & Receipts ({paidTransactions.length})
             </button>
             <button
               onClick={() => setActiveSubTab('STRUCTURE')}
@@ -401,7 +461,7 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
                   <th className="py-2.5 px-3">Mode & Ref</th>
                   <th className="py-2.5 px-3">Date & Time</th>
                   <th className="py-2.5 px-3">Collected By</th>
-                  <th className="py-2.5 px-3 text-center">Receipt</th>
+                  <th className="py-2.5 px-3 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -413,11 +473,20 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
                   </tr>
                 ) : (
                   filteredTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-slate-50 transition-colors">
+                  <tr
+                    key={tx.id}
+                    className={`transition-colors ${
+                      tx.status === 'REVERSED' ? 'bg-rose-50/40 opacity-75' : 'hover:bg-slate-50'
+                    }`}
+                  >
                     <td className="py-3 px-3 font-mono font-bold text-blue-700">{tx.receiptNumber}</td>
                     <td className="py-3 px-3 font-semibold text-slate-900">{tx.studentName}</td>
                     <td className="py-3 px-3 text-slate-700">{tx.className}</td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
+                    <td
+                      className={`py-3 px-3 text-right font-mono font-bold ${
+                        tx.status === 'REVERSED' ? 'line-through text-slate-400' : 'text-slate-900'
+                      }`}
+                    >
                       {formatINR(tx.amountPaise)}
                     </td>
                     <td className="py-3 px-3">
@@ -426,17 +495,43 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
                       }`}>
                         {tx.paymentMode} {tx.transactionRef ? `• ${tx.transactionRef.slice(0, 10)}...` : ''}
                       </span>
+                      {tx.status === 'REVERSED' && (
+                        <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                          REVERSED
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-slate-500 font-mono text-[11px]">{tx.timestamp}</td>
                     <td className="py-3 px-3 text-slate-600">{tx.collectedBy}</td>
                     <td className="py-3 px-3 text-center">
-                      <button
-                        onClick={() => onOpenReceiptModal(tx)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
-                      >
-                        <Printer className="w-3 h-3" />
-                        <span>Print</span>
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          onClick={() => onOpenReceiptModal(tx)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+                        >
+                          <Printer className="w-3 h-3" />
+                          <span>Print</span>
+                        </button>
+                        {tx.status !== 'REVERSED' ? (
+                          <button
+                            onClick={() => handleReversePayment(tx)}
+                            disabled={Boolean(reversingTxId) || isSubmitting}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 rounded-md transition-colors"
+                            title="Delete / reverse collected fee payment"
+                          >
+                            {reversingTxId === tx.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3 h-3" />
+                            )}
+                            <span>{reversingTxId === tx.id ? 'Reversing...' : 'Delete'}</span>
+                          </button>
+                        ) : (
+                          <span className="px-2 py-1 text-[10px] font-semibold text-rose-600 bg-rose-50 rounded-md border border-rose-100">
+                            Voided
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -731,9 +826,11 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Create Rule
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Creating...' : 'Create Rule'}</span>
                 </button>
               </div>
             </form>
@@ -824,9 +921,11 @@ export const FeeManagementView: React.FC<FeeManagementViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Add Fee Head
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Adding Fee Head...' : 'Add Fee Head'}</span>
                 </button>
               </div>
             </form>

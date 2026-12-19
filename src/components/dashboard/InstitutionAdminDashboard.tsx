@@ -20,7 +20,9 @@ import {
   Layers,
   BookOpen,
   Clock,
-  Sparkles
+  Sparkles,
+  Trash2,
+  Loader2
 } from 'lucide-react';
 
 interface InstitutionAdminDashboardProps {
@@ -39,6 +41,7 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
   const { currentInstitution, currentUser, viewingSession, switchViewingSession, refreshInstitution } = useAuth();
   const [filterMode, setFilterMode] = useState<string>('ALL');
   const [isFyModalOpen, setIsFyModalOpen] = useState(false);
+  const [reversingTxId, setReversingTxId] = useState<string | null>(null);
   const [, setLocalTick] = useState(0);
 
   const isViewingArchive = Boolean(viewingSession);
@@ -48,9 +51,43 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
   const teachers = erpStore.getTeachers(currentInstitution.id);
   const subjects = erpStore.getSubjects(currentInstitution.id);
   const transactions = erpStore.getTransactions(currentInstitution.id);
+  const paidTransactions = transactions.filter(tx => tx.status !== 'REVERSED');
   const notices = erpStore.getNotices(currentInstitution.id);
   const exams = erpStore.getExams(currentInstitution.id);
   const attendanceRecords = erpStore.getAttendance(currentInstitution.id);
+
+  const handleReversePayment = async (tx: FeeTransaction) => {
+    if (reversingTxId || tx.status === 'REVERSED') return;
+    if (
+      !confirm(
+        `Delete / reverse collected fee receipt ${tx.receiptNumber} (${formatINR(tx.amountPaise)}) for ${tx.studentName}?\n\nThis will restore their pending fee balance and mark the receipt as REVERSED.`
+      )
+    ) {
+      return;
+    }
+    setReversingTxId(tx.id);
+    try {
+      const res = await fetch('/api/erp/fees/reverse', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          paymentId: tx.id,
+          reversalType: 'REVERSAL',
+          reason: 'Deleted / reversed from Dashboard',
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not reverse fee collection.');
+        return;
+      }
+      await refreshInstitution();
+    } finally {
+      setReversingTxId(null);
+    }
+  };
 
   const isCleanSandbox =
     currentInstitution.slug === 'clean-sandbox' ||
@@ -67,7 +104,7 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
     : currentInstitution.stats.totalStudents;
 
   const todayCollectionPaise = useLiveCounts
-    ? transactions.reduce((sum, tx) => sum + tx.amountPaise, 0)
+    ? paidTransactions.reduce((sum, tx) => sum + tx.amountPaise, 0)
     : currentInstitution.stats.todayCollectionPaise;
 
   const outstandingDuesPaise = useLiveCounts
@@ -79,8 +116,8 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
     : 86;
 
   // Payment mode split
-  const totalTxPaise = transactions.reduce((sum, tx) => sum + tx.amountPaise, 0);
-  const upiPaise = transactions.filter(t => t.paymentMode === 'UPI').reduce((s, t) => s + t.amountPaise, 0);
+  const totalTxPaise = paidTransactions.reduce((sum, tx) => sum + tx.amountPaise, 0);
+  const upiPaise = paidTransactions.filter(t => t.paymentMode === 'UPI').reduce((s, t) => s + t.amountPaise, 0);
   const upiPercent = totalTxPaise > 0 ? Math.round((upiPaise / totalTxPaise) * 100) : 0;
   const cashPercent = totalTxPaise > 0 ? 100 - upiPercent : 0;
 
@@ -426,7 +463,7 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
                   </tr>
                 ) : (
                   filteredTransactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr key={tx.id} className={`transition-colors ${tx.status === 'REVERSED' ? 'bg-rose-50/40 opacity-75' : 'hover:bg-slate-50/80'}`}>
                       <td className="py-3 px-3 font-mono font-bold text-blue-700">
                         {tx.receiptNumber}
                       </td>
@@ -437,7 +474,7 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
                       <td className="py-3 px-3 text-slate-600">
                         {tx.className}
                       </td>
-                      <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
+                      <td className={`py-3 px-3 text-right font-mono font-bold ${tx.status === 'REVERSED' ? 'line-through text-slate-400' : 'text-slate-900'}`}>
                         {formatINR(tx.amountPaise)}
                       </td>
                       <td className="py-3 px-3">
@@ -446,18 +483,39 @@ export const InstitutionAdminDashboard: React.FC<InstitutionAdminDashboardProps>
                         }`}>
                           {tx.paymentMode}
                         </span>
+                        {tx.status === 'REVERSED' && (
+                          <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700">
+                            REVERSED
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-slate-500 text-[11px]">
                         {tx.timestamp}
                       </td>
                       <td className="py-3 px-3 text-center">
-                        <button
-                          onClick={() => onOpenReceiptModal(tx)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
-                        >
-                          <Printer className="w-3 h-3" />
-                          <span>Receipt</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => onOpenReceiptModal(tx)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>Receipt</span>
+                          </button>
+                          {tx.status !== 'REVERSED' && (
+                            <button
+                              onClick={() => handleReversePayment(tx)}
+                              disabled={Boolean(reversingTxId)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 rounded-md transition-colors"
+                              title="Delete / reverse collected fee"
+                            >
+                              {reversingTxId === tx.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3 h-3" />
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

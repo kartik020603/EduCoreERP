@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Student, PaymentMode, FeeTransaction } from '@/types/erp.types';
 import { erpStore } from '@/lib/data/store';
 import { formatINR, rupeesToPaise, generateIdempotencyKey } from '@/lib/finance';
-import { X, Wallet, CheckCircle, AlertCircle, ArrowRight } from 'lucide-react';
+import { X, Wallet, CheckCircle, AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 
 interface PaymentModalProps {
   institutionId: string;
@@ -306,10 +306,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-lg transition-colors shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-600 rounded-lg transition-colors shadow-xs flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
             >
-              <CheckCircle className="w-3.5 h-3.5" />
-              <span>{isSubmitting ? 'Processing...' : 'Collect & Issue Receipt'}</span>
+              {isSubmitting ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle className="w-3.5 h-3.5" />
+              )}
+              <span>{isSubmitting ? 'Processing Payment...' : 'Collect & Issue Receipt'}</span>
             </button>
           </div>
         </form>

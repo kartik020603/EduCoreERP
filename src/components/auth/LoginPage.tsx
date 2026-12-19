@@ -15,7 +15,8 @@ import {
   Phone,
   Mail,
   AlertCircle,
-  LogIn
+  LogIn,
+  Loader2
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -372,7 +373,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         : 'bg-[#1e40af] hover:bg-[#00288e]'
                     }`}
                   >
-                    <LogIn className="w-4 h-4" />
+                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogIn className="w-4 h-4" />}
                     <span>
                       {isSubmitting
                         ? 'Verifying...'

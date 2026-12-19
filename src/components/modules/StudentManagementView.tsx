@@ -20,7 +20,9 @@ import {
   GraduationCap,
   KeyRound,
   EyeOff,
-  Edit3
+  Edit3,
+  Trash2,
+  Loader2
 } from 'lucide-react';
 
 interface StudentManagementViewProps {
@@ -58,6 +60,9 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
   const [editAddress, setEditAddress] = useState('');
   const [editStatus, setEditStatus] = useState<Student['status']>('ACTIVE');
   const [editTotalFeeRupees, setEditTotalFeeRupees] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [isSavingCreds, setIsSavingCreds] = useState(false);
+  const [deletingStudentId, setDeletingStudentId] = useState<string | null>(null);
   const [, setLocalTick] = useState(0);
 
   const openEditStudentModal = (s: Student) => {
@@ -81,7 +86,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
 
   const handleSaveStudentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingStudent) return;
+    if (!editingStudent || isSavingEdit) return;
     if (!editFirstName.trim() || !editLastName.trim() || !editClassName.trim() || !editParentName.trim() || !editParentPhone.trim()) {
       alert('Please fill in Student Name, Class, Parent Name, and Phone.');
       return;
@@ -90,6 +95,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
     const parsedTotalPaise = Math.max(editingStudent.paidFeePaise, rupeesToPaise(editTotalFeeRupees));
     const updatedBalancePaise = Math.max(0, parsedTotalPaise - editingStudent.paidFeePaise);
 
+    setIsSavingEdit(true);
     try {
       const res = await fetch(`/api/erp/students/${editingStudent.id}`, {
         method: 'PATCH',
@@ -131,6 +137,8 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
       setLocalTick(t => t + 1);
     } catch {
       alert('Network error while saving student record.');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -144,8 +152,9 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
 
   const handleSaveCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingCredStudent) return;
+    if (!editingCredStudent || isSavingCreds) return;
     setCredError('');
+    setIsSavingCreds(true);
     try {
       const res = await fetch(`/api/erp/students/${editingCredStudent.id}`, {
         method: 'PATCH',
@@ -172,6 +181,34 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
       setLocalTick(t => t + 1);
     } catch {
       setCredError('Network error while saving portal credentials.');
+    } finally {
+      setIsSavingCreds(false);
+    }
+  };
+
+  const handleDeleteStudent = async (s: Student) => {
+    if (deletingStudentId) return;
+    if (!confirm(`Delete student "${s.firstName} ${s.lastName}" (${s.admissionNumber})? This permanently removes the student record.`)) {
+      return;
+    }
+    setDeletingStudentId(s.id);
+    try {
+      const res = await fetch(`/api/erp/students/${s.id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || 'Could not delete student.');
+        return;
+      }
+      if (viewingStudent?.id === s.id) setViewingStudent(null);
+      await refreshInstitution();
+      setLocalTick(t => t + 1);
+    } catch {
+      alert('Network error while deleting student.');
+    } finally {
+      setDeletingStudentId(null);
     }
   };
 
@@ -396,6 +433,20 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                             <span>Collect</span>
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={deletingStudentId === s.id}
+                          onClick={() => handleDeleteStudent(s)}
+                          title="Delete Student"
+                          className="px-2 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md transition-colors flex items-center gap-1 disabled:opacity-60 cursor-pointer"
+                        >
+                          {deletingStudentId === s.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3 h-3" />
+                          )}
+                          <span>{deletingStudentId === s.id ? 'Deleting...' : 'Delete'}</span>
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -479,8 +530,8 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-500 block">Portal Password</span>
-                    <span className="font-bold text-slate-900">
-                      {viewingStudent.portalPassword || 'Student@2026'}
+                    <span className="font-semibold text-emerald-700">
+                      Protected (scrypt hash)
                     </span>
                   </div>
                 </div>
@@ -510,7 +561,21 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
               />
             </div>
 
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-between gap-2">
+              <button
+                type="button"
+                disabled={deletingStudentId === viewingStudent.id}
+                onClick={() => handleDeleteStudent(viewingStudent)}
+                className="px-3.5 py-2 font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg flex items-center gap-1.5 disabled:opacity-60 cursor-pointer"
+              >
+                {deletingStudentId === viewingStudent.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                <span>{deletingStudentId === viewingStudent.id ? 'Deleting...' : 'Delete Student'}</span>
+              </button>
+              <div className="flex flex-wrap justify-end gap-2">
               <button
                 onClick={() => setViewingStudent(null)}
                 className="px-4 py-2 font-medium text-slate-600 hover:bg-slate-200 rounded-lg"
@@ -540,6 +605,7 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                   <span>Collect Dues ({formatINR(viewingStudent.balanceFeePaise)})</span>
                 </button>
               )}
+              </div>
             </div>
           </div>
         </div>
@@ -622,9 +688,11 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg font-semibold text-white bg-blue-700 hover:bg-blue-600 shadow-xs"
+                  disabled={isSavingCreds}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold text-white bg-blue-700 hover:bg-blue-600 shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Save Credentials
+                  {isSavingCreds && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSavingCreds ? 'Saving Credentials...' : 'Save Credentials'}</span>
                 </button>
               </div>
             </form>
@@ -879,9 +947,11 @@ export const StudentManagementView: React.FC<StudentManagementViewProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-lg font-semibold text-white bg-indigo-700 hover:bg-indigo-600 shadow-xs"
+                    disabled={isSavingEdit}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg font-semibold text-white bg-indigo-700 hover:bg-indigo-600 shadow-xs disabled:opacity-60 cursor-pointer"
                   >
-                    Save Student Changes
+                    {isSavingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{isSavingEdit ? 'Saving Changes...' : 'Save Student Changes'}</span>
                   </button>
                 </div>
               </form>

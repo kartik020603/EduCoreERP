@@ -71,6 +71,11 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           </div>
 
           {/* Receipt Title & Meta */}
+          {transaction.status === 'REVERSED' && (
+            <div className="mt-3 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-center text-xs font-bold text-rose-700 uppercase tracking-wider">
+              VOIDED / REVERSED RECEIPT — NOT VALID FOR FEE CREDIT
+            </div>
+          )}
           <div className="flex justify-between items-center py-3 border-b border-slate-200 text-xs">
             <div>
               <p className="text-slate-500 font-medium">RECEIPT NUMBER</p>

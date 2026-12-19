@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireTenantApiContext, STAFF_ROLES } from '@/lib/phase2/apiAuth';
+import { ADMIN_ROLES, requireTenantApiContext, STAFF_ROLES } from '@/lib/phase2/apiAuth';
+import { getOwnerPool } from '@/lib/db/pool';
 import { withTenantTransaction } from '@/lib/tenant/context';
 import {
   provisionStudentPortalCredentials,
@@ -76,6 +77,84 @@ export async function PATCH(
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to update student.' },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id: studentId } = await context.params;
+  const authRes = await requireTenantApiContext(req, {
+    allowedRoles: ADMIN_ROLES,
+  });
+  if (!authRes.ok) return authRes.response;
+
+  const { ctx } = authRes;
+
+  try {
+    const outcome = await withTenantTransaction(ctx, async (client) => {
+      const stuRes = await client.query(
+        `SELECT id, admission_number, first_name, last_name, portal_user_id
+         FROM students WHERE institution_id = $1 AND id = $2 FOR UPDATE`,
+        [ctx.institutionId, studentId]
+      );
+      const stu = stuRes.rows[0];
+      if (!stu) {
+        return { ok: false as const, status: 404, error: 'Student not found.' };
+      }
+
+      const payCheck = await client.query(
+        `SELECT COUNT(*)::INT AS cnt FROM payments WHERE institution_id = $1 AND student_id = $2`,
+        [ctx.institutionId, studentId]
+      );
+      const payCount = Number(payCheck.rows[0]?.cnt || 0);
+      if (payCount > 0) {
+        return {
+          ok: false as const,
+          status: 409,
+          error: `Cannot delete ${stu.first_name} ${stu.last_name}: ${payCount} fee payment record(s) exist. Set Status to INACTIVE or TRANSFERRED instead to preserve financial audit history.`,
+        };
+      }
+
+      await client.query(`DELETE FROM students WHERE institution_id = $1 AND id = $2`, [
+        ctx.institutionId,
+        studentId,
+      ]);
+
+      await client.query(
+        `INSERT INTO audit_logs (institution_id, actor_user_id, action, entity_name, entity_id, details)
+         VALUES ($1, $2, 'STUDENT_DELETED', 'students', $3, $4::JSONB)`,
+        [
+          ctx.institutionId,
+          ctx.userId,
+          studentId,
+          JSON.stringify({ admissionNumber: stu.admission_number }),
+        ]
+      );
+
+      return {
+        ok: true as const,
+        portalUserId: stu.portal_user_id ? String(stu.portal_user_id) : null,
+      };
+    });
+
+    if (!outcome.ok) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+    }
+
+    if (outcome.portalUserId) {
+      await getOwnerPool()
+        .query(`DELETE FROM "user" WHERE "id" = $1`, [outcome.portalUserId])
+        .catch(() => {});
+    }
+
+    return NextResponse.json({ ok: true, deletedId: studentId });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Failed to delete student.' },
       { status: 400 }
     );
   }

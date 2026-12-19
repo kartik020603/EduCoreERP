@@ -13,7 +13,8 @@ import {
   Save, 
   Sparkles,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 
 export const AttendanceView: React.FC = () => {
@@ -25,6 +26,7 @@ export const AttendanceView: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [attendanceMap, setAttendanceMap] = useState<Record<string, 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'>>({});
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     const classStudents = erpStore.getStudents(currentInstitution.id).filter(s => s.className === selectedClass);
@@ -58,35 +60,41 @@ export const AttendanceView: React.FC = () => {
   };
 
   const saveAttendance = async () => {
-    const records: Omit<AttendanceRecord, 'id'>[] = students.map(s => ({
-      institutionId: currentInstitution.id,
-      studentId: s.id,
-      studentName: `${s.firstName} ${s.lastName}`,
-      rollNumber: s.rollNumber,
-      className: s.className,
-      date: selectedDate,
-      status: attendanceMap[s.id] || 'PRESENT',
-      recordedBy: currentUser?.fullName || 'Staff'
-    }));
-
-    const res = await fetch('/api/erp/attendance', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const records: Omit<AttendanceRecord, 'id'>[] = students.map(s => ({
         institutionId: currentInstitution.id,
-        records,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not save attendance.');
-      return;
-    }
+        studentId: s.id,
+        studentName: `${s.firstName} ${s.lastName}`,
+        rollNumber: s.rollNumber,
+        className: s.className,
+        date: selectedDate,
+        status: attendanceMap[s.id] || 'PRESENT',
+        recordedBy: currentUser?.fullName || 'Staff'
+      }));
 
-    await refreshInstitution();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+      const res = await fetch('/api/erp/attendance', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          records,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not save attendance.');
+        return;
+      }
+
+      await refreshInstitution();
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const presentCount = Object.values(attendanceMap).filter(v => v === 'PRESENT' || v === 'LATE').length;
@@ -114,10 +122,17 @@ export const AttendanceView: React.FC = () => {
           </button>
           <button
             onClick={saveAttendance}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-600 transition-colors shadow-xs"
+            disabled={isSaving}
+            className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-700 text-white hover:bg-blue-600 transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>{isSaved ? '✓ Saved Successfully' : 'Save Attendance Register'}</span>
+            {isSaving ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Save className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {isSaving ? 'Saving Attendance...' : isSaved ? '✓ Saved Successfully' : 'Save Attendance Register'}
+            </span>
           </button>
         </div>
       </div>

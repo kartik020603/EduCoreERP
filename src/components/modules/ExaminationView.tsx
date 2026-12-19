@@ -13,7 +13,8 @@ import {
   Calendar,
   Trash2,
   Layers,
-  BookOpen
+  BookOpen,
+  Loader2
 } from 'lucide-react';
 
 export const ExaminationView: React.FC = () => {
@@ -26,6 +27,7 @@ export const ExaminationView: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'MARKS_ENTRY' | 'REPORT_CARDS'>('MARKS_ENTRY');
   const [selectedExamId, setSelectedExamId] = useState(exams[0]?.id || '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Resolve subjects belonging to an exam (All Subjects of class OR particular subject)
   const getScopedSubjects = (exam?: Examination) => {
@@ -170,7 +172,7 @@ export const ExaminationView: React.FC = () => {
 
   const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newExamName.trim()) return;
+    if (isSubmitting || !newExamName.trim()) return;
 
     const targetClass = newExamClass.trim() || 'ALL';
     const targetSection = targetClass === 'ALL' ? 'ALL' : (newExamSection.trim() || 'ALL');
@@ -178,127 +180,142 @@ export const ExaminationView: React.FC = () => {
     const safeMax = Math.max(1, Number(newExamMaxMarks) || 100);
     const safePass = Math.min(safeMax, Math.max(0, Number(newExamPassMarks) || 0));
 
-    const res = await fetch('/api/erp/exams', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'CREATE_EXAM',
-        name: newExamName.trim(),
-        type: newExamType,
-        className: targetClass,
-        sectionName: targetSection,
-        subjectName: targetSubject,
-        maxMarks: safeMax,
-        passMarks: safePass,
-        startDate: newExamStart,
-        endDate: newExamEnd,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || 'Could not create examination.');
-      return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/exams', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'CREATE_EXAM',
+          name: newExamName.trim(),
+          type: newExamType,
+          className: targetClass,
+          sectionName: targetSection,
+          subjectName: targetSubject,
+          maxMarks: safeMax,
+          passMarks: safePass,
+          startDate: newExamStart,
+          endDate: newExamEnd,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Could not create examination.');
+        return;
+      }
+
+      await refreshInstitution();
+      const latestExams = erpStore.getExams(currentInstitution.id);
+      setExams(latestExams);
+      const createdId = String(data.exam?.id || latestExams[0]?.id || '');
+      setSelectedExamId(createdId);
+      setSelectedSubjectFilter(targetSubject !== 'ALL' ? targetSubject : 'ALL');
+
+      const createdObj = latestExams.find(ex => ex.id === createdId);
+      const nextStuds = getScopedStudents(createdObj);
+      setSelectedStudentId(nextStuds[0]?.id || '');
+
+      setMarksMatrix({});
+      setIsSaved(false);
+      setNewExamName('');
+      setNewExamSection('ALL');
+      setNewExamSubject('ALL');
+      setIsCreateExamOpen(false);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    await refreshInstitution();
-    const latestExams = erpStore.getExams(currentInstitution.id);
-    setExams(latestExams);
-    const createdId = String(data.exam?.id || latestExams[0]?.id || '');
-    setSelectedExamId(createdId);
-    setSelectedSubjectFilter(targetSubject !== 'ALL' ? targetSubject : 'ALL');
-
-    const createdObj = latestExams.find(ex => ex.id === createdId);
-    const nextStuds = getScopedStudents(createdObj);
-    setSelectedStudentId(nextStuds[0]?.id || '');
-
-    setMarksMatrix({});
-    setIsSaved(false);
-    setNewExamName('');
-    setNewExamSection('ALL');
-    setNewExamSubject('ALL');
-    setIsCreateExamOpen(false);
   };
 
   const handleDeleteExam = async () => {
-    if (!selectedExam) return;
+    if (!selectedExam || isSubmitting) return;
     if (!confirm(`Delete examination "${selectedExam.name}"?`)) return;
-    const res = await fetch('/api/erp/exams', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'DELETE_EXAM',
-        examId: selectedExam.id,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not delete examination.');
-      return;
-    }
-    await refreshInstitution();
-    const latestExams = erpStore.getExams(currentInstitution.id);
-    setExams(latestExams);
-    const nextExam = latestExams[0];
-    setSelectedExamId(nextExam?.id || '');
-    if (nextExam) {
-      setSelectedSubjectFilter(
-        nextExam.subjectName && nextExam.subjectName !== 'ALL' ? nextExam.subjectName : 'ALL'
-      );
-      setMarksMatrix(buildMarksMatrix(nextExam.id));
-    } else {
-      setMarksMatrix({});
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/exams', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'DELETE_EXAM',
+          examId: selectedExam.id,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not delete examination.');
+        return;
+      }
+      await refreshInstitution();
+      const latestExams = erpStore.getExams(currentInstitution.id);
+      setExams(latestExams);
+      const nextExam = latestExams[0];
+      setSelectedExamId(nextExam?.id || '');
+      if (nextExam) {
+        setSelectedSubjectFilter(
+          nextExam.subjectName && nextExam.subjectName !== 'ALL' ? nextExam.subjectName : 'ALL'
+        );
+        setMarksMatrix(buildMarksMatrix(nextExam.id));
+      } else {
+        setMarksMatrix({});
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const saveMarks = async () => {
-    if (!selectedExamId || activeEntrySubjects.length === 0 || examStudents.length === 0) return;
+    if (isSubmitting || !selectedExamId || activeEntrySubjects.length === 0 || examStudents.length === 0) return;
 
-    const newMarks: Omit<ExamMark, 'id'>[] = [];
-    for (const s of examStudents) {
-      for (const subj of activeEntrySubjects) {
-        const score = marksMatrix[s.id]?.[subj.name] ?? 0;
-        const pct = examMaxMarks > 0 ? (score / examMaxMarks) * 100 : 0;
-        const { grade, isPass } = calculateGrade(pct);
-        const passed = score >= examPassMarks && isPass;
-        newMarks.push({
-          institutionId: currentInstitution.id,
-          examId: selectedExamId,
-          studentId: s.id,
-          studentName: `${s.firstName} ${s.lastName}`,
-          className: s.className,
-          subjectName: subj.name,
-          maxMarks: examMaxMarks,
-          passMarks: examPassMarks,
-          marksObtained: score,
-          grade,
-          status: passed ? 'PASS' : 'FAIL'
-        });
+    setIsSubmitting(true);
+    try {
+      const newMarks: Omit<ExamMark, 'id'>[] = [];
+      for (const s of examStudents) {
+        for (const subj of activeEntrySubjects) {
+          const score = marksMatrix[s.id]?.[subj.name] ?? 0;
+          const pct = examMaxMarks > 0 ? (score / examMaxMarks) * 100 : 0;
+          const { grade, isPass } = calculateGrade(pct);
+          const passed = score >= examPassMarks && isPass;
+          newMarks.push({
+            institutionId: currentInstitution.id,
+            examId: selectedExamId,
+            studentId: s.id,
+            studentName: `${s.firstName} ${s.lastName}`,
+            className: s.className,
+            subjectName: subj.name,
+            maxMarks: examMaxMarks,
+            passMarks: examPassMarks,
+            marksObtained: score,
+            grade,
+            status: passed ? 'PASS' : 'FAIL'
+          });
+        }
       }
-    }
 
-    const res = await fetch('/api/erp/exams', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'SAVE_MARKS',
-        marks: newMarks,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Failed to save marks.');
-      return;
-    }
+      const res = await fetch('/api/erp/exams', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'SAVE_MARKS',
+          marks: newMarks,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Failed to save marks.');
+        return;
+      }
 
-    await refreshInstitution();
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+      await refreshInstitution();
+      setIsSaved(true);
+      setTimeout(() => setIsSaved(false), 3000);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const currentReportCard: ReportCard | null =
@@ -434,12 +451,14 @@ export const ExaminationView: React.FC = () => {
             <div className="flex items-end">
               <button
                 onClick={saveMarks}
-                disabled={!selectedExamId || activeEntrySubjects.length === 0 || examStudents.length === 0}
+                disabled={isSubmitting || !selectedExamId || activeEntrySubjects.length === 0 || examStudents.length === 0}
                 className="w-full flex items-center justify-center gap-1.5 p-2 font-semibold text-xs rounded-lg bg-blue-700 text-white hover:bg-blue-600 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors shadow-xs"
               >
-                <Save className="w-3.5 h-3.5" />
+                {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 <span>
-                  {isSaved
+                  {isSubmitting
+                    ? 'Saving Marks...'
+                    : isSaved
                     ? '✓ Marks Saved Successfully'
                     : `Save Marks (${examStudents.length} Students × ${activeEntrySubjects.length} Subject${activeEntrySubjects.length > 1 ? 's' : ''})`}
                 </span>
@@ -933,9 +952,11 @@ export const ExaminationView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Create Examination
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Creating Exam...' : 'Create Examination'}</span>
                 </button>
               </div>
             </form>

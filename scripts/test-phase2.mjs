@@ -350,7 +350,76 @@ async function main() {
     const stuRowRes = await ownerPool.query(`SELECT portal_user_id FROM students WHERE id = $1`, [createdStudentId]);
     createdPortalUserId = stuRowRes.rows[0]?.portal_user_id || null;
 
-    console.log('✓ Student credentials provisioning, login verification & safe bundle import verified.');
+    // Verify DELETE /api/erp/students/[id] blocks deletion when payment history exists (409)
+    const delPaidRes = await fetch(`${baseUrl}/api/erp/students/${createdStudentId}`, {
+      method: 'DELETE',
+      headers: { cookie: adminCookie, origin: baseUrl },
+    });
+    assert.equal(delPaidRes.status, 409, 'Deleting a student with payment history must return 409 Conflict');
+
+    // Verify zero-payment student delete works cleanly (200)
+    const delTargetStuRes = await fetch(`${baseUrl}/api/erp/students`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie, origin: baseUrl },
+      body: JSON.stringify({
+        institutionId: KIMT_ID,
+        admissionNumber: `${testAdmNo}-DEL`,
+        rollNumber: '998',
+        firstName: 'Delete',
+        lastName: 'Target',
+        className: 'B.Tech CS',
+        sectionName: 'Sem 1',
+        parentName: 'Parent Del',
+        parentPhone: '9000000001',
+        academicYear: '2026-2027',
+        baseAnnualFeePaise: 500000,
+        discountPaise: 0,
+      }),
+    });
+    assert.equal(delTargetStuRes.status, 201, 'Disposable student creation must return 201');
+    const delTargetStu = (await delTargetStuRes.json()).student;
+
+    const delCleanRes = await fetch(`${baseUrl}/api/erp/students/${delTargetStu.id}`, {
+      method: 'DELETE',
+      headers: { cookie: adminCookie, origin: baseUrl },
+    });
+    assert.equal(delCleanRes.status, 200, 'Deleting zero-payment student must return 200');
+    const checkGone = await ownerPool.query(`SELECT id FROM students WHERE id = $1`, [delTargetStu.id]);
+    assert.equal(checkGone.rows.length, 0, 'Deleted student must be removed from database');
+
+    // Verify REGISTER_TEACHER & DELETE_TEACHER via /api/erp/academics
+    const addTeacherRes = await fetch(`${baseUrl}/api/erp/academics`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie, origin: baseUrl },
+      body: JSON.stringify({
+        action: 'REGISTER_TEACHER',
+        institutionId: KIMT_ID,
+        fullName: 'Temp Faculty',
+        email: `temp.faculty.${Date.now()}@kimt.edu.in`,
+        phone: '9999999990',
+        designation: 'Lecturer',
+        department: 'Computer Science',
+        academicYear: '2026-2027',
+      }),
+    });
+    assert.equal(addTeacherRes.status, 200, 'REGISTER_TEACHER must return 200');
+    const createdTeacherId = (await addTeacherRes.json()).teacher?.id;
+    assert.ok(createdTeacherId, 'REGISTER_TEACHER must return teacher id');
+
+    const delTeacherRes = await fetch(`${baseUrl}/api/erp/academics`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: adminCookie, origin: baseUrl },
+      body: JSON.stringify({
+        action: 'DELETE_TEACHER',
+        institutionId: KIMT_ID,
+        teacherId: createdTeacherId,
+      }),
+    });
+    assert.equal(delTeacherRes.status, 200, 'DELETE_TEACHER must return 200');
+    const checkTeacherGone = await ownerPool.query(`SELECT id FROM teachers WHERE id = $1`, [createdTeacherId]);
+    assert.equal(checkTeacherGone.rows.length, 0, 'Deleted teacher must be removed from database');
+
+    console.log('✓ Student credentials provisioning, delete guards, teacher deletion & safe bundle import verified.');
     console.log('\n================================================================');
     console.log(' ALL PHASE 2 ACADEMIC, FINANCIAL ACID & RLS TESTS PASSED');
     console.log('================================================================');

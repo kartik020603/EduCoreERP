@@ -20,11 +20,13 @@ import {
   BookOpen,
   Sliders,
   ChevronRight,
-  Edit3
+  Edit3,
+  Loader2
 } from 'lucide-react';
 
 export const TimetableManagementView: React.FC = () => {
   const { currentInstitution, refreshInstitution } = useAuth();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const classes = erpStore.getClasses(currentInstitution.id);
 
   // Build Class + Section schedule options (e.g. "Class 10 — Section A")
@@ -107,6 +109,7 @@ export const TimetableManagementView: React.FC = () => {
   // Handle Add Timetable Slot
   const handleAddSlot = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setConflictError(null);
 
     if (!selectedClass) {
@@ -121,49 +124,60 @@ export const TimetableManagementView: React.FC = () => {
     const periodDef = periods.find(p => p.periodNumber === Number(selectedPeriodNum));
     const timeRange = periodDef ? periodDef.timeRange : '09:00 AM - 10:00 AM';
 
-    const res = await fetch('/api/erp/timetable', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'ADD_SLOT',
-        className: selectedClass,
-        sectionName: selectedSection || undefined,
-        dayOfWeek,
-        periodNumber: Number(selectedPeriodNum),
-        timeRange,
-        subject: selectedSubject,
-        teacherName: selectedTeacher,
-        roomNumber,
-        isBreak: false,
-      }),
-    });
-    const result = await res.json();
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/timetable', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'ADD_SLOT',
+          className: selectedClass,
+          sectionName: selectedSection || undefined,
+          dayOfWeek,
+          periodNumber: Number(selectedPeriodNum),
+          timeRange,
+          subject: selectedSubject,
+          teacherName: selectedTeacher,
+          roomNumber,
+          isBreak: false,
+        }),
+      });
+      const result = await res.json();
 
-    if (!res.ok || !result.success) {
-      setConflictError(result.conflictError || result.error || 'Conflict detected! Teacher or Room is already booked for this period.');
-    } else {
-      await refreshInstitution();
-      setShowAddSlotModal(false);
-      setConflictError(null);
-      refreshData();
+      if (!res.ok || !result.success) {
+        setConflictError(result.conflictError || result.error || 'Conflict detected! Teacher or Room is already booked for this period.');
+      } else {
+        await refreshInstitution();
+        setShowAddSlotModal(false);
+        setConflictError(null);
+        refreshData();
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleDeleteSlot = async (slotId: string) => {
-    await fetch('/api/erp/timetable', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'DELETE_SLOT',
-        slotId,
-      }),
-    });
-    await refreshInstitution();
-    refreshData();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await fetch('/api/erp/timetable', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'DELETE_SLOT',
+          slotId,
+        }),
+      });
+      await refreshInstitution();
+      refreshData();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Open modal for Add vs Edit Period
@@ -191,51 +205,63 @@ export const TimetableManagementView: React.FC = () => {
   // Handle Add or Edit Period
   const handleAddPeriodSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const name = newPeriodName.trim() || (newPeriodIsBreak ? 'Break / Recess' : `Period ${newPeriodNumber}`);
     const timeRange = `${newPeriodStartTime.trim()} - ${newPeriodEndTime.trim()}`;
 
-    const res = await fetch('/api/erp/timetable', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: editingPeriodId ? 'UPDATE_PERIOD' : 'ADD_PERIOD',
-        periodId: editingPeriodId || undefined,
-        periodNumber: Number(newPeriodNumber),
-        name,
-        timeRange,
-        isBreak: newPeriodIsBreak,
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not save period.');
-      return;
-    }
-
-    await refreshInstitution();
-    refreshData();
-    setShowAddPeriodModal(false);
-    setEditingPeriodId(null);
-    setNewPeriodName('');
-    setNewPeriodNumber(periods.length + 2);
-  };
-
-  const handleDeletePeriod = async (periodId: string, name: string) => {
-    if (confirm(`Delete ${name}? Any slot assigned to this period will not be displayed.`)) {
-      await fetch('/api/erp/timetable', {
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/timetable', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
           institutionId: currentInstitution.id,
-          action: 'DELETE_PERIOD',
-          periodId,
+          action: editingPeriodId ? 'UPDATE_PERIOD' : 'ADD_PERIOD',
+          periodId: editingPeriodId || undefined,
+          periodNumber: Number(newPeriodNumber),
+          name,
+          timeRange,
+          isBreak: newPeriodIsBreak,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not save period.');
+        return;
+      }
+
       await refreshInstitution();
       refreshData();
+      setShowAddPeriodModal(false);
+      setEditingPeriodId(null);
+      setNewPeriodName('');
+      setNewPeriodNumber(periods.length + 2);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeletePeriod = async (periodId: string, name: string) => {
+    if (isSubmitting) return;
+    if (confirm(`Delete ${name}? Any slot assigned to this period will not be displayed.`)) {
+      setIsSubmitting(true);
+      try {
+        await fetch('/api/erp/timetable', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            institutionId: currentInstitution.id,
+            action: 'DELETE_PERIOD',
+            periodId,
+          }),
+        });
+        await refreshInstitution();
+        refreshData();
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -707,9 +733,11 @@ export const TimetableManagementView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  Save & Check Conflicts
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Checking & Saving...' : 'Save & Check Conflicts'}</span>
                 </button>
               </div>
             </form>
@@ -828,9 +856,11 @@ export const TimetableManagementView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-lg font-semibold shadow-xs disabled:opacity-60 cursor-pointer"
                 >
-                  {editingPeriodId ? 'Save Changes' : 'Create Period'}
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Saving...' : editingPeriodId ? 'Save Changes' : 'Create Period'}</span>
                 </button>
               </div>
             </form>

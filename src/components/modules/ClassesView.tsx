@@ -18,13 +18,15 @@ import {
   BookmarkPlus,
   ShieldCheck,
   ChevronRight,
-  GraduationCap
+  GraduationCap,
+  Loader2
 } from 'lucide-react';
 
 export const ClassesView: React.FC = () => {
   const { currentInstitution, refreshInstitution } = useAuth();
   const [activeSubTab, setActiveSubTab] = useState<'classes' | 'subjects'>('classes');
   const [subjectClassFilter, setSubjectClassFilter] = useState<string>('ALL');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Local states synced with erpStore
   const [classes, setClasses] = useState<AcademicClass[]>(() => erpStore.getClasses(currentInstitution.id));
@@ -70,18 +72,24 @@ export const ClassesView: React.FC = () => {
   };
 
   const postAcademicAction = async (payload: Record<string, unknown>) => {
-    const res = await fetch('/api/erp/academics', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ institutionId: currentInstitution.id, ...payload }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Operation failed.');
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/academics', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ institutionId: currentInstitution.id, ...payload }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Operation failed.');
+      }
+      await refreshInstitution();
+      refreshData();
+    } finally {
+      setIsSubmitting(false);
     }
-    await refreshInstitution();
-    refreshData();
   };
 
   // --- Handlers for Classes & Sections ---
@@ -683,9 +691,11 @@ export const ClassesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                 >
-                  Create Class
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Creating...' : 'Create Class'}</span>
                 </button>
               </div>
             </form>
@@ -786,9 +796,11 @@ export const ClassesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                 >
-                  Add Section
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Adding Section...' : 'Add Section'}</span>
                 </button>
               </div>
             </form>
@@ -1010,9 +1022,11 @@ export const ClassesView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                 >
-                  Add Subject
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Adding Subject...' : 'Add Subject'}</span>
                 </button>
               </div>
             </form>

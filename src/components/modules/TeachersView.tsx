@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { erpStore } from '@/lib/data/store';
 import { Teacher } from '@/types/erp.types';
@@ -21,7 +21,8 @@ import {
   GraduationCap,
   X,
   Calendar,
-  Sparkles
+  Sparkles,
+  Loader2
 } from 'lucide-react';
 
 export const TeachersView: React.FC = () => {
@@ -30,6 +31,12 @@ export const TeachersView: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingTeacherId, setDeletingTeacherId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTeachers(erpStore.getTeachers(currentInstitution.id));
+  }, [currentInstitution]);
 
   const classes = erpStore.getClasses(currentInstitution.id);
   const subjects = erpStore.getSubjects(currentInstitution.id);
@@ -71,6 +78,7 @@ export const TeachersView: React.FC = () => {
 
   const handleRegisterTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!formData.fullName || !formData.email || !formData.phone) {
       alert('Please fill all required fields');
       return;
@@ -86,57 +94,65 @@ export const TeachersView: React.FC = () => {
       .map(c => c.trim())
       .filter(Boolean);
 
-    const res = await fetch('/api/erp/academics', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        institutionId: currentInstitution.id,
-        action: 'REGISTER_TEACHER',
-        employeeId: formData.employeeId,
-        fullName: formData.fullName,
-        email: formData.email,
-        phone: formData.phone,
-        gender: formData.gender,
-        designation: formData.designation,
-        department: formData.department,
-        qualification: formData.qualification,
-        joiningDate: formData.joiningDate,
-        assignedSubjects: subjectsArr,
-        assignedClasses: classesArr,
-        status: 'ACTIVE',
-      }),
-    });
+    setIsSubmitting(true);
+    try {
+      const res = await fetch('/api/erp/academics', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          institutionId: currentInstitution.id,
+          action: 'REGISTER_TEACHER',
+          employeeId: formData.employeeId,
+          fullName: formData.fullName,
+          email: formData.email,
+          phone: formData.phone,
+          gender: formData.gender,
+          designation: formData.designation,
+          department: formData.department,
+          qualification: formData.qualification,
+          joiningDate: formData.joiningDate,
+          assignedSubjects: subjectsArr,
+          assignedClasses: classesArr,
+          status: 'ACTIVE',
+        }),
+      });
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || 'Could not register teacher.');
-      return;
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not register teacher.');
+        return;
+      }
+
+      await refreshInstitution();
+      refreshTeachers();
+      setIsRegisterOpen(false);
+
+      // Reset form
+      setFormData({
+        fullName: '',
+        employeeId: `EMP-${currentInstitution.slug.toUpperCase()}-${String(teachers.length + 2).padStart(3, '0')}`,
+        email: '',
+        phone: '',
+        gender: 'MALE',
+        designation: '',
+        department: '',
+        qualification: '',
+        joiningDate: new Date().toISOString().split('T')[0],
+        assignedSubjects: '',
+        assignedClasses: ''
+      });
+    } finally {
+      setIsSubmitting(false);
     }
-
-    await refreshInstitution();
-    refreshTeachers();
-    setIsRegisterOpen(false);
-
-    // Reset form
-    setFormData({
-      fullName: '',
-      employeeId: `EMP-${currentInstitution.slug.toUpperCase()}-${String(teachers.length + 2).padStart(3, '0')}`,
-      email: '',
-      phone: '',
-      gender: 'MALE',
-      designation: '',
-      department: '',
-      qualification: '',
-      joiningDate: new Date().toISOString().split('T')[0],
-      assignedSubjects: '',
-      assignedClasses: ''
-    });
   };
 
   const handleDeleteTeacher = async (id: string, name: string) => {
-    if (confirm(`Are you sure you want to remove ${name} from the faculty roster?`)) {
-      await fetch('/api/erp/academics', {
+    if (deletingTeacherId) return;
+    if (!confirm(`Are you sure you want to remove ${name} from the faculty roster?`)) return;
+    setDeletingTeacherId(id);
+    try {
+      const res = await fetch('/api/erp/academics', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'include',
@@ -146,8 +162,15 @@ export const TeachersView: React.FC = () => {
           teacherId: id,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || 'Could not delete teacher.');
+        return;
+      }
       await refreshInstitution();
       refreshTeachers();
+    } finally {
+      setDeletingTeacherId(null);
     }
   };
 
@@ -375,11 +398,18 @@ export const TeachersView: React.FC = () => {
 
                     <td className="py-3.5 px-4 text-right">
                       <button
+                        type="button"
+                        disabled={deletingTeacherId === teacher.id}
                         onClick={() => handleDeleteTeacher(teacher.id, teacher.fullName)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                        title="Remove Teacher"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors disabled:opacity-60 cursor-pointer"
+                        title="Delete Teacher"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {deletingTeacherId === teacher.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3 h-3" />
+                        )}
+                        <span>{deletingTeacherId === teacher.id ? 'Deleting...' : 'Delete'}</span>
                       </button>
                     </td>
                   </tr>
@@ -631,9 +661,11 @@ export const TeachersView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
                 >
-                  Register Faculty Member
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmitting ? 'Registering Teacher...' : 'Register Faculty Member'}</span>
                 </button>
               </div>
             </form>
